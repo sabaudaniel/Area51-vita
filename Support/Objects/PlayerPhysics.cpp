@@ -163,13 +163,15 @@ void player::UpdateRotation( const f32& rDeltaTime )
     // 2.0 x push (up to 5.2 at full tilt). Within the last 20 degrees before a
     // pitch limit, moving toward it slows smoothly to 15%, so a full push
     // glides into straight up or down rather than stopping dead.
+    // Aim assist: on a target the original halves pitch at every push, not only
+    // at full tilt (m_fCurrentPitchAimModifier), so the partial push has it too.
     {
         const f32 AbsPitchValue = x_abs( m_fPitchValue );
         const f32 PitchChange   = x_abs( m_fPitchValue - m_fPreviousPitchValue );
         f32 P = 0.0f;
         if ( (AbsPitchValue > 0.0f) && (AbsPitchValue < StickModeChange) )
         {
-            P = m_fPitchValue * SlowYawMultiplier * rDeltaTime;
+            P = m_fPitchValue * SlowYawMultiplier * rDeltaTime * m_fCurrentPitchAimModifier;
             m_PitchAccelFactor = P / (m_fPitchValue * FastYawMultiplier * rDeltaTime * m_fCurrentPitchAimModifier);
             m_PitchAccelFactor = MIN( 1.0f, m_PitchAccelFactor );
             m_PitchAccelFactor = MAX( 0.0f, m_PitchAccelFactor );
