@@ -2091,6 +2091,29 @@ void obj_mgr::DoVisibilityTests( const view& View )
             SlotID = NextSlotID;
         }
     }
+
+#if defined(TARGET_VITA)
+    // TARGET_VITA: a light beam belongs to one zone but can reach into the next. The Xbox
+    // drops it as soon as its own zone is out of sight, so the haze pops at doorways:
+    // keep it while it reaches into any zone in sight.
+    for( slot_id SlotID = GetFirst( object::TYPE_VOLUMETRIC_LIGHT ); SlotID != SLOT_NULL; SlotID = GetNext( SlotID ) )
+    {
+        obj_slot& ObjSlot = m_ObjectSlot[SlotID];
+        if( ObjSlot.Sequence == m_Sequence )
+            continue;                                   // the zones above have it
+        const bbox& BBox   = ObjSlot.pObject->GetBBox();
+        const s32   InView = IsBoxInView( BBox, XBIN(111111) );
+        if( (InView == -1) || !g_ZoneMgr.IsBBoxInVisibleZone( BBox ) )
+            continue;
+        object* pObject = ObjSlot.pObject;
+        pObject->SetFlagBits( (pObject->GetFlagBits() & ~object::FLAG_CHECK_PLANES) | (InView ? (1<<object::FLAG_CHECK_PLANES_SHIFT) : 0) );
+        obj_type_node& Type = m_ObjectType[object::TYPE_VOLUMETRIC_LIGHT];
+        ObjSlot.Sequence = m_Sequence;
+        ObjSlot.NextVis  = Type.FirstVis;
+        Type.FirstVis    = SlotID;
+        Type.nVis++;
+    }
+#endif
 }
 
 //==============================================================================

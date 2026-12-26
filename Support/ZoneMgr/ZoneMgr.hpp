@@ -176,6 +176,8 @@ public:
 
     void        SanityCheck                     ( void );
 
+    xbool       IsBBoxInVisibleZone             ( const bbox& BBox ) const;     // TARGET_VITA: light beams (Obj_Mgr.cpp)
+
     s32         GetZoneCount                    ( void ){ return m_nZones; }
     s32         GetStartingZone                 ( void ) { return m_Frustum[0].iZone; }
 

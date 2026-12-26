@@ -57,6 +57,22 @@ static s32 vita_BeamMerge( void )
     return n;
 }
 
+// A layer faces the camera, so all of it passes the near plane in one frame: walking through a beam
+// made its haze jump. Fade each layer out over the last BEAM_FADE units before the eye (not on the Xbox).
+#define BEAM_NEAR 10.0f                 // main.cpp SetupViewAndFog: the near plane
+#define BEAM_FADE 150.0f
+
+static void vita_FadeBeam( s32 n, const matrix4& L2W, const vector4* pPos, u32* pCol )
+{
+    const view* pView = eng_GetView();
+    for( s32 i = 0; i < n; i++ )
+    {
+        const f32 Z = pView->ConvertW2V( L2W * vector3( pPos[i].GetX(), pPos[i].GetY(), pPos[i].GetZ() ) ).GetZ();
+        const f32 F = MINMAX( 0.0f, (Z - BEAM_NEAR) / BEAM_FADE, 1.0f );
+        pCol[i] = (pCol[i] & 0x00ffffffu) | ((u32)((f32)(pCol[i] >> 24) * F + 0.5f) << 24);
+    }
+}
+
 // Returns the number of layers written.
 static s32 vita_MergeBeam( s32 nMerge, s32 nSprites, const vector4* pPos, const vector2* pRot, const u32* pCol,
                            vector4* pPosOut, vector2* pRotOut, u32* pColOut )
@@ -260,13 +276,14 @@ void volumetric_light_obj::OnRenderTransparent( void )
 #if defined(TARGET_VITA)
     const s32 nMerge = vita_BeamMerge();
     s_BeamStats[0] += m_nSprites;
-    if( nMerge > 1 && m_nSprites <= 64 )
+    if( m_nSprites <= 64 )              // the property's limit
     {
         vector4 Positions[64];          // Render3dSprites copies them
         vector2 RotScales[64];
         u32     Colors[64];
         const s32 n = vita_MergeBeam( nMerge, m_nSprites, pPositions, pRotScales, pColors, Positions, RotScales, Colors );
         s_BeamStats[1] += n;
+        vita_FadeBeam( n, GetL2W(), Positions, Colors );
         render::Render3dSprites( n, 1.0f, &GetL2W(), Positions, RotScales, Colors );
         return;
     }
@@ -282,9 +299,17 @@ bbox volumetric_light_obj::GetLocalBBox( void ) const
     // The bbox width and height comes directly from the 
     // light's maximum radius, but then we need to expand
     // the ends to account for the sprite sizes there.
+#if defined(TARGET_VITA)
+    // TARGET_VITA: a sprite reaches its whole size to each side (Render3dSprites), not half
+    // of it, and 1.41 times that at the corners. With the Xbox's box below, beams vanished while
+    // their edge was still in sight. 2 = with room to spare.
+    const f32 Radius = 2.0f * MAX( m_StartSize, m_EndSize );
+    return bbox( vector3( -Radius, -Radius, -Radius ), vector3( Radius, Radius, m_Length + Radius ) );
+#else
     f32 MaxRadius = 0.5f * MAX( m_StartSize, m_EndSize );
     return bbox( vector3( -MaxRadius, -MaxRadius, -m_StartSize * 0.5f ),
                  vector3( MaxRadius, MaxRadius, m_Length + m_EndSize * 0.5f ) );
+#endif
 }
 
 //==============================================================================

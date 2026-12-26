@@ -1165,6 +1165,24 @@ xbool zone_mgr::IsBBoxVisible( const bbox& BBox, zone_id Zone1, zone_id Zone2 ) 
 }
 
 //=========================================================================
+// TARGET_VITA: as IsBBoxVisible, but for every visible zone the box reaches into,
+// not only the zones its object belongs to.
+
+xbool zone_mgr::IsBBoxInVisibleZone( const bbox& BBox ) const
+{
+    if( m_nFrustums == 0 )
+        return TRUE;
+
+    for( s32 i = 0; i < m_nFrustums; i++ )
+    {
+        if( m_pZone[ m_Frustum[i].iZone ].BBox.Intersect( BBox ) && BBoxInView( m_Frustum[i], BBox ) )
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+//=========================================================================
 
 xbool zone_mgr::LineCrossPortal( const portal& Portal, const vector3& P0, const vector3& P1 ) const
 {
