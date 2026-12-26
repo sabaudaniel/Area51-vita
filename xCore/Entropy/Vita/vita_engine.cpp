@@ -355,7 +355,7 @@ s32 vita_config_Int( const char* pKey, s32 Default )
     static const char* const s_pPlayerKeys[] =
     {
         "FPSCap", "AimHold", "RemasteredControls", "ControllerDeadzoneLeft", "ControllerDeadzoneRight",  // Port Settings
-        "DetailFade", "PointLightPixel", "SpriteLowRes", "Shadows", "MovieGain", "GameGain",
+        "DetailFade", "PointLightPixel", "SpriteLowRes", "Shadows", "ShadowMax", "MovieGain", "GameGain",
     };
     for( u32 i = 0; i < sizeof(s_pPlayerKeys) / sizeof(s_pPlayerKeys[0]); i++ )
         if( !x_strcmp( pKey, s_pPlayerKeys[i] ) )
@@ -520,6 +520,18 @@ xbool vita_ShadowJob( void )
         vita_log( VB_INFO, "ShadowJob A/B: %s from frame %u", bOn ? "ON" : "OFF", vita_gxm_frame_number() );
     s_Was = bOn;
     return bOn;
+}
+
+//  ShadowMax (config.ini; obj_mgr::KeepNearestShadows): how many characters cast a shadow at once, 0 to 8
+s32 vita_ShadowMax( void )
+{
+    static s32 s_Max = -1;
+    if( s_Max < 0 )
+    {
+        s_Max = MIN( 8, MAX( 0, vita_config_Int( "ShadowMax", 5 ) ) );
+        vita_log( VB_INFO, "shadows: ShadowMax = %d (the nearest characters that cast one, 0 to 8)", (int)s_Max );
+    }
+    return s_Max;
 }
 
 //  InstNoWait (config.ini; Render.cpp): 1 = default, 0 = off, 2 = A/B per timing report

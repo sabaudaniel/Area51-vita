@@ -227,6 +227,9 @@ public:
 protected:        
         void            DoVisibilityTests           ( const view& View );
         void            CollectShadowCasters        ( void );
+#if defined(TARGET_VITA)
+        void            KeepNearestShadows          ( const vector3& Eye );     // TARGET_VITA: ShadowMax
+#endif
         void            CompleteVisAndShadowTests   ( void );
         void            CreateShadowMap             ( void );
         void            Render3dPrep                ( xbool DoPortalWalk, const view& PortalView, u8 StartZone );

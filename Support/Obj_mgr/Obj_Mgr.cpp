@@ -2541,6 +2541,55 @@ void obj_mgr::CollectShadowCasters( void )
 
 //==============================================================================
 
+#if defined(TARGET_VITA)
+// TARGET_VITA: ShadowMax. Only the nearest characters in view keep their shadow. The others leave the
+// lists here, before any bones, cast draws, receivers or receive draws are made for them.
+void obj_mgr::KeepNearestShadows( const vector3& Eye )
+{
+    extern s32 vita_ShadowMax( void );      // vita_engine.cpp
+    static guid s_Had[64];                  // who had a shadow in the last frame
+    static s32  s_nHad = 0;
+    const s32   Max    = vita_ShadowMax();
+    s32         n      = m_ShadowProjectors.GetCount();
+    s32         i, j;
+
+    if( n > Max )
+    {
+        f32 Dist[64];
+        for( i = 0; i < n; i++ )
+        {
+            Dist[i] = (GetObjectByGuid( m_ShadowProjectors[i].Guid )->GetPosition() - Eye).LengthSquared();
+            // A newcomer must be about 15 % nearer to take a shadow over, so that
+            // two at the same distance do not take turns
+            for( j = 0; j < s_nHad; j++ )
+                if( s_Had[j] == m_ShadowProjectors[i].Guid )
+                {
+                    Dist[i] *= 0.72f;
+                    break;
+                }
+        }
+        while( n > Max )
+        {
+            s32 iFar = 0;
+            for( i = 1; i < n; i++ )
+                if( Dist[i] > Dist[iFar] )
+                    iFar = i;
+            m_ShadowProjectors.Delete( iFar );
+            m_ShadowCasters.Delete( iFar );     // the same list, see CollectShadowCasters
+            n--;
+            for( i = iFar; i < n; i++ )
+                Dist[i] = Dist[i+1];
+        }
+    }
+
+    for( i = 0; i < n; i++ )
+        s_Had[i] = m_ShadowProjectors[i].Guid;
+    s_nHad = n;
+}
+
+//==============================================================================
+#endif
+
 void obj_mgr::CompleteVisAndShadowTests( void )
 {
     for ( s32 ObjType = 0; ObjType < (s32)object::TYPE_END_OF_LIST; ObjType++ )
@@ -2814,6 +2863,9 @@ void obj_mgr::Render3dPrep( xbool DoPortalWalk, const view& PortalView, u8 Start
     // collect any shadow casters
     if ( m_bRenderShadows )
         CollectShadowCasters();
+#if defined(TARGET_VITA)
+    KeepNearestShadows( PortalView.GetPosition() );
+#endif
     // finish up visibility tests and solve shadow receivers
     CompleteVisAndShadowTests();
     // finally, create the shadow map
