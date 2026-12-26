@@ -205,7 +205,7 @@ static xbool MakeFragment( s32 Tex, s32 Blend, s32 WriteA )
             break;
     }
     int r = sceGxmShaderPatcherCreateFragmentProgram( vita_gxm_patcher(), s_FPId[Tex], SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                      vita_gxm_msaa(), (Blend == BLEND_NONE && WriteA) ? NULL : &Info,
+                                                      SCE_GXM_MULTISAMPLE_NONE, (Blend == BLEND_NONE && WriteA) ? NULL : &Info,
                                                       s_pVP, &s_pFragment[Tex][Blend][WriteA] );
     if( r < 0 )
     {

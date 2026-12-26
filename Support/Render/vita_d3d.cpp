@@ -439,7 +439,7 @@ static SceGxmFragmentProgram* PatchedFP( program_info& F, const SceGxmProgram* p
     const xbool bPlain = !(Blend & 1) && (D3DMask == 15);
     SceGxmFragmentProgram* p = NULL;
     int r = sceGxmShaderPatcherCreateFragmentProgram( vita_gxm_patcher(), F.Id, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                      vita_gxm_msaa(), bPlain ? NULL : &Info, pVP, &p );
+                                                      SCE_GXM_MULTISAMPLE_NONE, bPlain ? NULL : &Info, pVP, &p );
     if( r < 0 )
     {
         vita_log( VB_INFO, "d3d: patching a fragment program (blend key 0x%04X) failed (0x%08X)", Blend, (unsigned)r );

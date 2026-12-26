@@ -51,16 +51,8 @@ struct vita_gxm_gpu_info
 
 // After vita_gxm_init: context, render target, depth buffer, shader patcher and
 // the clear shaders (vita_shader). False if any of them fails (logged).
-// Anti-aliasing for the screen render target: 0 (off), 2 or 4 samples per
-// pixel, resolved to the 960x544 display buffer as each tile is written
-// (SCE_GXM_COLOR_SURFACE_SCALE_MSAA_DOWNSCALE, as vitaGL's gxm.c does). Set
-// before vita_gxm_init_gpu. Every fragment program must be patched with
-// vita_gxm_msaa(), the mode the render target was created with.
-void                  vita_gxm_set_msaa( int samples );
-
 // Locked frame rate, 30 or 60, any time: the display thread reads it at each flip.
 void                  vita_gxm_set_fps_cap( int fps_cap );
-SceGxmMultisampleMode vita_gxm_msaa    ( void );
 
 bool vita_gxm_init_gpu  ( vita_gxm_gpu_info& out );
 

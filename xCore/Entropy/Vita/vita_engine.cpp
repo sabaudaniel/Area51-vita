@@ -294,7 +294,6 @@ static void StartWatchdog( void )
 //   RemasteredControls = 1 | 0  the Vita's buttons (default), the original ones; Port Settings menu
 //   ReflectionsAB = 1     dev A/B: cube-map reflections off, then on, every 600 frames (vita_pipeline.inl)
 //   Overclock = 1 | 0     raise clocks at boot (default 1, decided 2026-12-21)
-//   MSAA      = 4 | 2 | 0 samples per pixel (default 0)
 //   DetailFade = 0..1200  detail maps fade in over this many units before the 1200 cut-off (default 900)
 //   RawMode   = 1 | 0 | 2  decals and particle sprites: draw (default), off, A/B every 600 frames (vita_Render.cpp)
 //   TextureSharp = 2 | 1 | 0  mip bias of the world's textures: the Xbox's -1.5 (default), -1.0, none (vita_pipeline.inl)
@@ -602,10 +601,6 @@ void eng_Init( void )
     // compiler and no cache, or memory), the CPU clears as in R0 and the game
     // still runs.
     vita_gxm_gpu_info Gpu;
-    // Anti-aliasing: off by default (decided 2026-12-21). 4x costs 1-3 ms of
-    // GPU time at 60 FPS (measured 14.7-15 ms of 16.7); the seam it softened
-    // is patched at load instead (vita_Render.cpp, vita_SeamLift).
-    vita_gxm_set_msaa( ReadConfigInt( "MSAA", 0 ) );
     vita_gxm_set_depth_vram( ReadConfigInt( "DepthVram", 1 ) );
     s_bGpu = vita_gxm_init_gpu( Gpu );
     if( !s_bGpu )

@@ -135,13 +135,6 @@ static void end_split_scene( const struct vita_gxm_target* next );   // GPU time
 static SceGxmShaderPatcher*         s_patcher;
 static SceGxmColorSurface           s_color[VITA_DISPLAY_BUFS];
 static SceGxmDepthStencilSurface    s_depth;
-static SceGxmMultisampleMode        s_msaa = SCE_GXM_MULTISAMPLE_NONE;
-
-void vita_gxm_set_msaa( int samples )
-{
-    s_msaa = (samples >= 4) ? SCE_GXM_MULTISAMPLE_4X : (samples == 2) ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE;
-}
-SceGxmMultisampleMode vita_gxm_msaa( void ) { return s_msaa; }
 static SceGxmVertexProgram*         s_clear_vp;
 static SceGxmFragmentProgram*       s_clear_fp;
 static SceGxmShaderPatcherId        s_clear_fid;        // for vita_gxm_lowres_init
@@ -329,46 +322,40 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
     rp.width           = VITA_SCREEN_W;
     rp.height          = VITA_SCREEN_H;
     rp.scenesPerFrame  = 6;             // splits: PIP (R7), shadows (R8c), distortion (R8b), scope, low resolution sprites
-    rp.multisampleMode = s_msaa;
+    rp.multisampleMode = SCE_GXM_MULTISAMPLE_NONE;
     rp.driverMemBlock  = -1;            // let GXM allocate its own
     CHECK( sceGxmCreateRenderTarget( &rp, &s_rt ), "sceGxmCreateRenderTarget" );
 
     for( int i = 0; i < VITA_DISPLAY_BUFS; i++ )
         CHECK( sceGxmColorSurfaceInit( &s_color[i], SCE_GXM_COLOR_FORMAT_A8B8G8R8, SCE_GXM_COLOR_SURFACE_LINEAR,
-                                       s_msaa == SCE_GXM_MULTISAMPLE_NONE ? SCE_GXM_COLOR_SURFACE_SCALE_NONE
-                                                                          : SCE_GXM_COLOR_SURFACE_SCALE_MSAA_DOWNSCALE,
-                                       SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT,
+                                       SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT,
                                        VITA_SCREEN_W, VITA_SCREEN_H, VITA_SCREEN_W, s_fb[i] ), "sceGxmColorSurfaceInit" );
 
     // Depth/stencil: D24S8, tiled, sized in whole 32x32 tiles. It is never
     // loaded from memory, so each scene starts at the background depth (1.0).
-    // With MSAA it holds every sample: 2 or 4 per pixel, and with 4 the row
-    // stride counts 2 samples per pixel (vitaGL gxm.c, init_depth_stencil_buffer).
     const unsigned dw = ALIGN( VITA_SCREEN_W, SCE_GXM_TILE_SIZEX );
     // The low resolution sprite layer loads this buffer with 2 x 2 samples per pixel and in whole tiles of
     // its own: 288 rows of pixels, 576 of samples. Without the extra rows the GPU reads past the end and crashes.
     unsigned dh = ALIGN( VITA_SCREEN_H, SCE_GXM_TILE_SIZEY );
     const unsigned low_dh = 2 * ALIGN( VITA_LOWRES_H, SCE_GXM_TILE_SIZEY );
-    if( s_msaa == SCE_GXM_MULTISAMPLE_NONE && dh < low_dh )
+    if( dh < low_dh )
         dh = low_dh;
-    const unsigned samples = (s_msaa == SCE_GXM_MULTISAMPLE_4X) ? 4 : (s_msaa == SCE_GXM_MULTISAMPLE_2X) ? 2 : 1;
     // A frame that is split stores and loads the depth: in video memory (DepthVram) a frame with
     // the low resolution sprite layer takes about 1.4 ms less (dr_cray, 2026-12-25); others take the same.
     if( s_depth_vram )
-        s_depth_mems[1] = vita_gxm_alloc_cdram( 4 * dw * dh * samples, "gxm_depth_vram" );
+        s_depth_mems[1] = vita_gxm_alloc_cdram( 4 * dw * dh, "gxm_depth_vram" );
     if( s_depth_vram != 1 || !s_depth_mems[1] )
-        s_depth_mems[0] = vita_gxm_alloc_lpddr( 4 * dw * dh * samples, "gxm_depth" );
+        s_depth_mems[0] = vita_gxm_alloc_lpddr( 4 * dw * dh, "gxm_depth" );
     void* depth = s_depth_mems[0] ? s_depth_mems[0] : s_depth_mems[1];
     if( !depth )
         return false;
     s_depth_mem = depth;
     CHECK( sceGxmDepthStencilSurfaceInit( &s_depth, SCE_GXM_DEPTH_STENCIL_FORMAT_S8D24, SCE_GXM_DEPTH_STENCIL_SURFACE_TILED,
-                                          s_msaa == SCE_GXM_MULTISAMPLE_4X ? dw * 2 : dw, depth, NULL ),
+                                          dw, depth, NULL ),
            "sceGxmDepthStencilSurfaceInit" );
     vita_log( VB_INFO, "GXM: DepthVram = %d: depth buffer in %s memory", s_depth_vram,
               s_depth_mems[0] && s_depth_mems[1] ? "main and video (32 frames each)" : s_depth_mems[1] ? "video" : "main" );
-    vita_log( VB_INFO, "GXM: %u sample%s per pixel%s, depth buffer %u KiB", samples, samples > 1 ? "s" : "",
-              samples > 1 ? " (MSAA, resolved per tile)" : "", (4 * dw * dh * samples) >> 10 );
+    vita_log( VB_INFO, "GXM: depth buffer %u KiB", (4 * dw * dh) >> 10 );
 
     // Shader patcher: links registered programs to vertex formats and blend
     // states, and holds the patched USSE code.
@@ -414,7 +401,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
     stream.indexSource  = SCE_GXM_INDEX_SOURCE_INDEX_16BIT;
     CHECK( sceGxmShaderPatcherCreateVertexProgram( s_patcher, vid, &attr, 1, &stream, 1, &s_clear_vp ), "clear vertex program" );
     CHECK( sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                     s_msaa, NULL, vp, &s_clear_fp ), "clear fragment program" );
+                                                     SCE_GXM_MULTISAMPLE_NONE, NULL, vp, &s_clear_fp ), "clear fragment program" );
     s_clear_fid   = fid;
     s_clear_vprog = vp;
     // R8d brightness: 2 * uniform colour * frame (0.5 = unchanged). Optional.
@@ -428,7 +415,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         m.alphaSrc  = SCE_GXM_BLEND_FACTOR_ZERO;
         m.alphaDst  = SCE_GXM_BLEND_FACTOR_ONE;
         if( sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                      s_msaa, &m, vp, &s_bright_fp ) < 0 )
+                                                      SCE_GXM_MULTISAMPLE_NONE, &m, vp, &s_bright_fp ) < 0 )
         {
             s_bright_fp = NULL;
             vita_log( VB_INFO, "GXM: brightness program not made: the slider has no effect" );
@@ -438,7 +425,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         m.colorSrc  = SCE_GXM_BLEND_FACTOR_ONE;
         m.colorDst  = SCE_GXM_BLEND_FACTOR_ONE;
         if( sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                      s_msaa, &m, vp, &s_floor_fp ) < 0 )
+                                                      SCE_GXM_MULTISAMPLE_NONE, &m, vp, &s_floor_fp ) < 0 )
         {
             s_floor_fp = NULL;
             vita_log( VB_INFO, "GXM: contrast program not made: black is not lowered" );
@@ -447,7 +434,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         m.colorSrc  = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
         m.colorDst  = SCE_GXM_BLEND_FACTOR_SRC_COLOR;
         if( sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-                                                      s_msaa, &m, vp, &s_convert_fp ) < 0 )
+                                                      SCE_GXM_MULTISAMPLE_NONE, &m, vp, &s_convert_fp ) < 0 )
         {
             s_convert_fp = NULL;
             vita_log( VB_INFO, "GXM: colour conversion program not made: ColourBoost stays off" );
@@ -472,7 +459,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         const SceGxmProgramParameter* corner = NULL;
         const SceGxmProgramParameter* tex    = NULL;
         SceGxmBlendInfo a, over;
-        bool ok = bvp && bfp && s_msaa == SCE_GXM_MULTISAMPLE_NONE
+        bool ok = bvp && bfp
                && sceGxmShaderPatcherRegisterProgram( s_patcher, bvp, &bvid ) >= 0
                && sceGxmShaderPatcherRegisterProgram( s_patcher, bfp, &bfid ) >= 0;
         if( ok )
@@ -597,8 +584,7 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         else
         {
             s_blit_vp = NULL;
-            vita_log( VB_INFO, "GXM: render-to-texture off (blit programs not made%s)",
-                      s_msaa != SCE_GXM_MULTISAMPLE_NONE ? ", MSAA on" : "" );
+            vita_log( VB_INFO, "GXM: render-to-texture off (blit programs not made)" );
         }
     }
 
@@ -1024,7 +1010,7 @@ static void swap_depth_mem( void )
         return;
     s_depth_mem = mem;
     int r = sceGxmDepthStencilSurfaceInit( &s_depth, SCE_GXM_DEPTH_STENCIL_FORMAT_S8D24, SCE_GXM_DEPTH_STENCIL_SURFACE_TILED,
-                                           ALIGN( VITA_SCREEN_W, SCE_GXM_TILE_SIZEX ) * (s_msaa == SCE_GXM_MULTISAMPLE_4X ? 2 : 1), mem, NULL );
+                                           ALIGN( VITA_SCREEN_W, SCE_GXM_TILE_SIZEX ), mem, NULL );
     if( r >= 0 && s_low_state > 0 )
         r = lowres_depth_init();
     if( r < 0 )
@@ -1036,9 +1022,9 @@ bool vita_gxm_lowres_init( void* color )
     if( s_low_state )
         return s_low_state > 0;
     s_low_state = -1;
-    if( !color || !s_depth_mem || !s_blit_vp || s_msaa != SCE_GXM_MULTISAMPLE_NONE )
+    if( !color || !s_depth_mem || !s_blit_vp )
     {
-        vita_log( VB_INFO, "GXM: no low resolution sprites (%s)", !color ? "no memory" : "multisampling on or render-to-texture off" );
+        vita_log( VB_INFO, "GXM: no low resolution sprites (%s)", !color ? "no memory" : "render-to-texture off" );
         return false;
     }
     s_low.w    = VITA_LOWRES_W;
