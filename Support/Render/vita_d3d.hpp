@@ -110,7 +110,7 @@ enum
     D3DTSS_ADDRESSU,
     D3DTSS_ADDRESSV,
     D3DTSS_ADDRESSW,
-    D3DTSS_MIPMAPLODBIAS,       // f32 bits; applied only with D3DTSS_VITA_LODBIAS (the Xbox default -1.5 is not)
+    D3DTSS_MIPMAPLODBIAS,       // f32 bits; applied only with D3DTSS_VITA_LODBIAS (stage 0: config.ini TextureSharp)
     D3DTSS_TEXCOORDINDEX,       // no effect: the Xbox programs always pass through
     D3DTSS_VITA_LODBIAS,        // Vita only: nonzero = apply MIPMAPLODBIAS on this stage (R6b detail map)
 

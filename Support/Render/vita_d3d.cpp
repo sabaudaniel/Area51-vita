@@ -1320,7 +1320,7 @@ FindSetup:
             sceGxmTextureSetVAddrMode( &T, GxmAddr( g_TextureStageState.Get( s, D3DTSS_ADDRESSV ) ) );
         }
         if( K.bBias )
-        {   // TARGET_VITA: D3D LOD bias (f32 bits) -> GXM 1/8 steps, 31 = no bias (R6b; encoding assumed)
+        {   // TARGET_VITA: D3D LOD bias (f32 bits) -> GXM 1/8 steps, 31 = no bias (R6b; Vita3K reads it the same way)
             f32 Bias; x_memcpy( &Bias, &K.Bias, 4 );
             s32 Code = 31 + (s32)( Bias * 8.0f + ((Bias < 0.0f) ? -0.5f : 0.5f) );
             Code = (Code < 0) ? 0 : ((Code > 63) ? 63 : Code);

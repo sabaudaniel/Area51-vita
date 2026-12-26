@@ -665,6 +665,22 @@ xbool pipeline_mgr::SetZMaterial( const material& Material )
     return FALSE;
 }
 
+//------------------------------------------------------------------------------
+// Mip LOD bias of the world's colour textures (stage 0). config.ini TextureSharp: 2 = the
+// Xbox's -1.5 (default), 1 = -1.0, 0 = none. Switching it every 5 s in play made haze flicker.
+static f32 vita_TextureSharpBias( void )
+{
+    static const f32 s_Bias[3] = { 0.0f, -1.0f, -1.5f };
+    static s32 s_Mode = -1;
+    if( s_Mode < 0 )
+    {
+        s_Mode = vita_config_Int( "TextureSharp", 2 );
+        s_Mode = MIN( 2, MAX( 0, s_Mode ) );
+        vita_log( VB_INFO, "textures: TextureSharp = %d (2 the Xbox's mip bias of -1.5, 1 -1.0, 0 none)", (int)s_Mode );
+    }
+    return s_Bias[s_Mode];
+}
+
 void pipeline_mgr::BeginNormalRender( void )
 {
     s_Repeat.bValid = FALSE;
@@ -688,6 +704,12 @@ void pipeline_mgr::BeginNormalRender( void )
         g_TextureStageState.Set( i, D3DTSS_ADDRESSV,  D3DTADDRESS_WRAP );
         g_TextureStageState.Set( i, D3DTSS_ADDRESSW,  D3DTADDRESS_WRAP );
         g_TextureStageState.Set( i, D3DTSS_MIPFILTER, D3DTEXF_LINEAR );
+    }
+    const f32 Sharp = vita_TextureSharpBias();
+    if( Sharp != 0.0f )
+    {
+        g_TextureStageState.Set( 0, D3DTSS_MIPMAPLODBIAS, *((u32*)(&Sharp)) );
+        g_TextureStageState.Set( 0, D3DTSS_VITA_LODBIAS, 1 );
     }
 }
 

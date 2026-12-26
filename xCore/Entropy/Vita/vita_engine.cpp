@@ -297,6 +297,7 @@ static void StartWatchdog( void )
 //   MSAA      = 4 | 2 | 0 samples per pixel (default 0)
 //   DetailFade = 0..1200  detail maps fade in over this many units before the 1200 cut-off (default 900)
 //   RawMode   = 1 | 0 | 2  decals and particle sprites: draw (default), off, A/B every 600 frames (vita_Render.cpp)
+//   TextureSharp = 2 | 1 | 0  mip bias of the world's textures: the Xbox's -1.5 (default), -1.0, none (vita_pipeline.inl)
 //   MagentaBack = 1       clear to magenta: cracks in the world show magenta (main.cpp)
 //   DebugInfo = 1         show the developer figures on screen (default 0; vita_DebugInfo)
 // Returns Default when the file or key is missing.
