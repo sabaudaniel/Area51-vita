@@ -2914,11 +2914,31 @@ static void vita_ApplyPostEffects( const vita_post& Post, xbool bGlowDrawn )
                             Post.GlowCutoff < 255 ? VITA_POST_ADD_UNMASKED : VITA_POST_ADD );
 }
 
+// config.ini ColourBoost: the Xbox's final colour conversion of the 3D world (BlendEffects, PS0009). The world is
+// lit at half scale and doubled there; sprites are drawn at half brightness to make up for it (SetRenderTarget's
+// saturation compensation). Both or neither, so the choice is made once per frame, here. Not the HUD, menus, movies.
+static xbool s_bColourFrame = FALSE;
+
+void platform_BeginNormalRender( void )
+{
+    static s32 s_Mode = -1;
+    if( s_Mode < 0 )
+    {
+        s_Mode = vita_config_Int( "ColourBoost", 1 );
+        vita_log( VB_INFO, "ColourBoost = %d (1 on, 0 off), programs %s", (int)s_Mode,
+                  vita_gxm_colour_ready() ? "ready" : "MISSING" );
+    }
+    s_bColourFrame = s_Mode != 0 && vita_gxm_colour_ready();
+    if( s_bColourFrame )
+        draw_EnableSatCompensation();
+}
+
 struct vita_post_job
 {
     view        View;
     vita_post   Post;
     xbool       bRawGlow;       // glow sprites were drawn; the passes' own flag is read when the job runs
+    xbool       bColour;        // ColourBoost in this frame
 };
 
 static void vita_RunPostJob( const void* pData )
@@ -2926,6 +2946,8 @@ static void vita_RunPostJob( const void* pData )
     const vita_post_job& J = *(const vita_post_job*)pData;
     g_pVitaJobView = &J.View;
     vita_ApplyPostEffects( J.Post, J.bRawGlow || s_GlowFrame == vita_gxm_frame_number() );
+    if( J.bColour && !g_pPipeline->m_bPipActive )
+        vita_gxm_colour_convert();
     g_pVitaJobView = NULL;
 }
 
@@ -2937,7 +2959,13 @@ void platform_EndPostEffects( void )
         J.View     = *eng_GetView();
         J.Post     = s_Post;
         J.bRawGlow = (s_RawGlowFrame == vita_gxm_frame_number());
+        J.bColour  = s_bColourFrame;
         vita_queue_push( vita_RunPostJob, &J, sizeof(J) );
+    }
+    if( s_bColourFrame )
+    {
+        draw_DisableSatCompensation();      // the fade and the HUD come after the conversion
+        s_bColourFrame = FALSE;             // once per frame
     }
     if( s_Post.bFade )
     {

@@ -17,7 +17,6 @@
 xbool g_bShowBackFaces  = FALSE;        // debug menu
 xbool g_bFrameScaling   = FALSE;        // debug menu; Xbox dynamic resolution
 xbool g_bPipelineIn3D   = FALSE;        // set by obj_mgr around the 3D pass
-xbool m_SatCompensation = FALSE;        // Xbox halves vertex colours when TRUE (cloth)
 
 #define VITA_RENDER_STUB( pName )                                                  \
     do { static xbool s_Logged = FALSE;                                             \
@@ -2013,7 +2012,6 @@ void platform_UnlockRigidDListIndex( render::hgeom_inst hInst, s32 iSubMesh )
 //  beyond platform_Render.hpp: Z prime, light map and lit passes.
 //==============================================================================
 
-void platform_BeginNormalRender( void )                     { VITA_RENDER_STUB( "platform_BeginNormalRender" ); }
 void platform_EndNormalRender( void )                       { VITA_RENDER_STUB( "platform_EndNormalRender" ); }
 void platform_BeginZPrime( void )                           { VITA_RENDER_STUB( "platform_BeginZPrime" ); }
 void platform_EndZPrime( void )                             { VITA_RENDER_STUB( "platform_EndZPrime" ); }

@@ -117,7 +117,7 @@ static draw_primitive           s_Prim;
 static u32                      s_Flags;
 static xbool                    s_b2D;
 static xbool                    s_bTextured;
-static xbool                    s_bSat;
+xbool                           m_SatCompensation = FALSE;  // Xbox name: halve vertex colours. Cloth.cpp and ZoneMgr.cpp set it too
 static xbool                    s_bBilinear = TRUE;
 static s32                      s_ZBias;
 static matrix4                  s_L2W;
@@ -822,7 +822,7 @@ s32 vita_draw_Reserve( s32 nWant, s32 Multiple, vita_draw_span& Span )
     Span.pM     = s_M;
     Span.UScale = s_UScale;
     Span.VScale = s_VScale;
-    Span.bSat   = s_bSat;
+    Span.bSat   = m_SatCompensation;
     s_nBatch += n;
     return n;
 }
@@ -866,7 +866,7 @@ xbool vita_draw_Defer( s32 nVerts, s32 nIndices, vita_draw_deferred& D )
     memcpy( D.M, s_M, sizeof(D.M) );
     D.UScale = s_UScale;
     D.VScale = s_VScale;
-    D.bSat   = s_bSat;
+    D.bSat   = m_SatCompensation;
     flush_job J;
     memset( &J, 0, sizeof(J) );
     TakeState( J );
@@ -983,8 +983,8 @@ void draw_SetTexture( void )
 void draw_SetZBias               ( s32 Bias ) { s_ZBias = Bias; }   // TODO(vita R4): sceGxmSetFrontDepthBias, scaled
 void draw_EnableBilinear         ( void )     { s_bBilinear = TRUE; }
 void draw_DisableBilinear        ( void )     { s_bBilinear = FALSE; }
-void draw_EnableSatCompensation  ( void )     { s_bSat = TRUE; }
-void draw_DisableSatCompensation ( void )     { s_bSat = FALSE; }
+void draw_EnableSatCompensation  ( void )     { m_SatCompensation = TRUE; }
+void draw_DisableSatCompensation ( void )     { m_SatCompensation = FALSE; }
 void draw_ClearZBuffer           ( const irect& Rect ) { (void)Rect; }   // a no-op on the Xbox too
 
 //------------------------------------------------------------------------------
@@ -994,9 +994,9 @@ void draw_ClearZBuffer           ( const irect& Rect ) { (void)Rect; }   // a no
 void draw_Color( const xcolor& Color )
 {
     // Saturation compensation halves the colour, as on the Xbox.
-    s_R = s_bSat ? (u8)(Color.R >> 1) : Color.R;
-    s_G = s_bSat ? (u8)(Color.G >> 1) : Color.G;
-    s_B = s_bSat ? (u8)(Color.B >> 1) : Color.B;
+    s_R = m_SatCompensation ? (u8)(Color.R >> 1) : Color.R;
+    s_G = m_SatCompensation ? (u8)(Color.G >> 1) : Color.G;
+    s_B = m_SatCompensation ? (u8)(Color.B >> 1) : Color.B;
     s_A = Color.A;
 }
 

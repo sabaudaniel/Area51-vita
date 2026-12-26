@@ -172,6 +172,7 @@ static SceGxmFragmentProgram*        s_post_fp[VITA_POST_BLENDS];   // R8d: the 
 static SceGxmFragmentProgram*        s_blend_fp;     // R8d: the blit program, alpha blended
 static SceGxmFragmentProgram*        s_bright_fp;    // R8d: the clear program, blended 2 * colour * frame
 static SceGxmFragmentProgram*        s_floor_fp;     // the clear program, blended frame - colour
+static SceGxmFragmentProgram*        s_convert_fp;   // the clear program, blended frame * colour - colour * alpha
 static const SceGxmProgramParameter* s_scope_dst;
 static const SceGxmProgramParameter* s_scope_uv0;
 static const SceGxmProgramParameter* s_scope_uv1;
@@ -441,6 +442,15 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         {
             s_floor_fp = NULL;
             vita_log( VB_INFO, "GXM: contrast program not made: black is not lowered" );
+        }
+        // The Xbox's final colour conversion, second half (vita_gxm_colour_convert). Optional.
+        m.colorSrc  = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
+        m.colorDst  = SCE_GXM_BLEND_FACTOR_SRC_COLOR;
+        if( sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
+                                                      s_msaa, &m, vp, &s_convert_fp ) < 0 )
+        {
+            s_convert_fp = NULL;
+            vita_log( VB_INFO, "GXM: colour conversion program not made: ColourBoost stays off" );
         }
     }
 
@@ -1113,6 +1123,19 @@ void vita_gxm_set_brightness( float gain, unsigned floor )
 {
     s_bright_floor = floor > 255 ? 255 : floor;
     s_bright_gain = gain < 0.0f ? 0.0f : gain > 2.0f ? 2.0f : gain;
+}
+
+// The Xbox's final colour conversion as its shipped shader does it (PS0009 in shaders.psl; the comment in
+// PS0009.psh describes another one): 2 * frame, held at white, then blue * 0.894 and all minus 19.25 / 255.
+// Two blends, no texture read. One alpha serves all channels, so blue loses 18 and the others 20 of 255.
+bool vita_gxm_colour_ready( void ) { return s_bright_fp && s_convert_fp; }
+
+void vita_gxm_colour_convert( void )
+{
+    if( !vita_gxm_colour_ready() || s_cur_target )
+        return;
+    draw_clear( 0xFFFFFFFFu, s_bright_fp );
+    draw_clear( (20u << 24) | (228u << 16) | 0xFFFFu, s_convert_fp );
 }
 
 void vita_gxm_scope_mask( bool outside_only )
