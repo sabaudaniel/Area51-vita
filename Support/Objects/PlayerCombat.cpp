@@ -594,7 +594,10 @@ void player::UpdateCurrentAimTarget( f32 DeltaTime )
         g_CollisionMgr.LineOfSightSetup( GetGuid(), LOFStart, LOFEnd );
         g_CollisionMgr.CheckCollisions( object::TYPE_ALL_TYPES, object::ATTR_BLOCKS_PLAYER_LOS, object::ATTR_COLLISION_PERMEABLE|object::ATTR_LIVING);
 
-        // save off collision distance
+        // save off collision distance. With nothing in the way the line is clear
+        // all along: the original kept the distance of the last wall it had hit,
+        // so in the open the aim assist stayed off for targets beyond that.
+        m_AimAssistData.LOFCollisionDist = AimAssist_LOF_Dist;
         if( g_CollisionMgr.m_nCollisions > 0 )
         {
             m_AimAssistData.LOFCollisionDist = AimAssist_LOF_Dist * g_CollisionMgr.m_Collisions[0].T;
