@@ -1184,6 +1184,26 @@ FindSetup:
             }
             goto FindSetup;
         }
+        if( pVSProg && !pPSProg && s_PSMask )
+        {
+            // Not ready, or never without a compiler: a light filter's tint goes first, then in mutant
+            // vision the alpha kill, alpha test and fade, rather than not drawing the piece at all.
+            // (The cube bit stays: the sampler has to match.)
+            ps::desc PS;
+            PS.Mask = s_PSMask;
+            const u32 Simpler = Variant & ~(0xF0u | PS_ALPHA_TEST | PS_CONST_ALPHA);
+            if( PS.oV0_Tint )
+            {
+                PS.oV0_Tint = false;
+                s_PSMask    = PS.Mask;
+                goto FindSetup;
+            }
+            if( PS.bForcedGlow && Simpler != Variant )
+            {
+                Variant = Simpler;
+                goto FindSetup;
+            }
+        }
         const xbool bDepthOnly = !s_PSMask && !(g_RenderState.Get( D3DRS_COLORWRITEENABLE ) & 15);
         if( !pVSProg || (!pPSProg && !bDepthOnly) )
         {

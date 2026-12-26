@@ -334,6 +334,38 @@ static void LoadConstants( ps::desc PSFlags, f32 FixedAlpha )
 
 static u32 s_nLinks;                    // every shader link (repeated pieces)
 
+// TARGET_VITA: the next simpler shader for a piece in mutant vision (glowing) or under a light filter
+// (tint) whose own one is not ready: it is compiling, or there is no compiler (libshacccg.suprx) and
+// the pack does not have it. The Xbox's lists have no tint, and no glow with a flashlight, and plain
+// diffuse draws a character black and without its glow. Glows end at the diffuse and alpha ones,
+// which are in the lists; the others lose only the tint.
+static xbool SimplerShader( vs::desc& VS, ps::desc& PS )
+{
+    const xbool bGlow = PS.bForcedGlow;
+    if( bGlow && PS.bProj )
+    {
+        PS.bProj          = false;
+        VS.oT3_Projection = false;
+    }
+    else if( PS.oV0_Tint && (bGlow || !PS.bDetailMap) )
+        PS.oV0_Tint = false;
+    else if( PS.bDetailMap && (bGlow || PS.oV0_Tint) )
+    {
+        PS.bDetailMap = false;
+        VS.bDetailMap = false;
+    }
+    else if( bGlow && !PS.bDiffuse && !PS.bAlpha )
+    {
+        const xbool bAlpha = PS.bAlphaPerPixelIllum || PS.bAlphaPerPolyIllum || PS.bAlphaPerPolyEnv;
+        PS.MaterialID = 0;
+        if( bAlpha ) PS.bAlpha   = true;
+        else         PS.bDiffuse = true;
+    }
+    else
+        return FALSE;
+    return TRUE;
+}
+
 u32 shader_mgr::Link( vs::desc& VSFlags, ps::desc& PSFlags )
 {
     s_nLinks++;
@@ -374,6 +406,10 @@ u32 shader_mgr::Link( vs::desc& VSFlags, ps::desc& PSFlags )
     // DEFAULT TO DIFFUSE (This is bad) ****************************************
     if( !bCanContinue )
     {
+        vs::desc SimplerVS = VSFlags;
+        ps::desc SimplerPS = PSFlags;
+        if( SimplerShader( SimplerVS, SimplerPS ) )
+            return Link( SimplerVS, SimplerPS );
         ps::desc PS; PS.clear();
         vs::desc VS; VS.clear();
         g_TextureStageState.Set( 0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE );
