@@ -162,6 +162,7 @@ Optional lines in `ux0:data/area51/config.ini`, read when the game starts:
 | `Overclock` | `1` | `0` leaves the clocks alone |
 | `MSAA` | `0` | Anti-aliasing: `2` or `4`, costs GPU time |
 | `Shadows` | `1` | `0` turns dynamic shadows off |
+| `ShadowMax` | `5` | How many characters cast a shadow at once, `0` to `8`. Lower is faster |
 | `PointLightPixel` | `1` | `0` uses simpler lighting for shots and explosions, which is faster |
 | `SpriteLowRes` | `1` | `0` always draws heavy smoke and fire at full resolution |
 | `DetailFade` | `900` | Distance over which surface detail fades out |
