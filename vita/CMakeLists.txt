@@ -196,6 +196,11 @@ target_link_options(area51_game PRIVATE -Wl,--defsym,__sce_headroom=0x4000)
 # (a run on 2026-12-21 just stopped at 24 s). Every call, also from libstdc++
 # (failed new with -fno-exceptions) and newlib, goes through game_main.cpp first.
 target_link_options(area51_game PRIVATE -Wl,--wrap=abort -Wl,--wrap=exit)
+# VitaShell (2.02 and older) reads the ELF header at the start of the code segment to
+# list the libraries a program uses. The SDK linker script leaves no room for it, and
+# with no header there VitaShell warns that the VPK "requests extended permissions".
+# With the first section 0x100 further on, ld puts the header into the segment.
+target_link_options(area51_game PRIVATE -Wl,--section-start=.init=0x81000100)
 vita_create_self(eboot_game.bin area51_game)
 vita_create_vpk(area51_game.vpk AREA51GAM eboot_game.bin
   VERSION ${VITA_VERSION}
