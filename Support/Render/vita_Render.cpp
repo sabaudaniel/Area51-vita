@@ -991,6 +991,8 @@ static void RawStripJob( const void* pData )
     const xcolor White( 255, 255, 255, 255 );
     vita_draw_span S;
     RawSpan( J.D, S );
+    if( J.bWhite )
+        S.bSat = FALSE;                 // Xbox: draw_Color( 1.0f, ... ) does not halve; halved, bullet holes get a dark square
     u32 Outside = ~0u, nIndex = 0;
     u16* pIndex = J.D.pIndex;
 #if !defined(X_RETAIL)
@@ -1359,6 +1361,8 @@ void platform_RenderRawStrips( s32 nVerts, const matrix4& L2W, const vector4* pP
         const s32 Cap = vita_draw_Reserve( (nVerts - i) * 3, 3, S ) / 3;
         if( !Cap )
             break;
+        if( bIntensity )
+            S.bSat = FALSE;             // as in RawStripJob
         vita_draw_vert* p = S.pVerts;
         s32 Used = 0;
         for( ; i < nVerts && Used < Cap; i++ )
