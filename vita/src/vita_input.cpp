@@ -23,8 +23,11 @@ struct touch_zone_state
     uint32_t held;              // VPAD_L2/R2/L3/R3 bits currently held via touch
     int      back_id[2];        // touch ids that started a rear press (-1 = none)
     int      back_bit[2];       // the button each of those ids owns
+    int      front_id[SCE_TOUCH_MAX_REPORT];    // front: the same, one per finger; valid while front_bit is not 0
+    uint32_t front_bit[SCE_TOUCH_MAX_REPORT];
+    uint64_t front_time;        // the newest front sample used so far
 };
-static touch_zone_state s_zones = { 0, { -1, -1 }, { 0, 0 } };
+static touch_zone_state s_zones = { 0, { -1, -1 }, { 0, 0 }, { 0 }, { 0 }, 0 };
 
 static void read_panel( SceUInt32 port, panel& p )
 {
@@ -84,9 +87,10 @@ static float axis( uint8_t v, float dead )
 // fingers rest while holding the Vita.
 static const bool  REAR_IGNORE_EDGES  = true;
 static const float REAR_EDGE_FRAC     = 0.15f;  // each band = 15% of rear panel height
-// Front panel: L3/R3 corner size as a fraction of the panel.
-static const float CORNER_W_FRAC      = 0.15f;
-static const float CORNER_H_FRAC      = 0.15f;
+// Front panel: corner size as a fraction of the panel, about 33 x 22 mm. The middle third of the
+// height stays free: Square, the D-pad and the sticks are next to it, and thumbs brush the edge there.
+static const float CORNER_W_FRAC      = 0.30f;
+static const float CORNER_H_FRAC      = 0.35f;
 
 static bool report_present( const SceTouchData& d, int id )
 {
@@ -96,7 +100,63 @@ static bool report_present( const SceTouchData& d, int id )
     return false;
 }
 
-static void vita_touch_zones( const SceTouchData& front, const SceTouchData& back,
+// Front corners: top-left/top-right = L2/R2 (stand-in while the rear pad returns blank reports),
+// bottom-left/bottom-right = L3/R3. A finger keeps the button of the first corner it is in until it
+// lifts, so a thumb that rolls over the edge does not press twice.
+// samples: the panel's last n readings, in any order. All that are new since the last call count, so a
+// tap that began and ended during one slow frame is still held for this frame.
+static uint32_t vita_front_corners( const SceTouchData* samples, int n, const panel& fp, touch_zone_state& state )
+{
+    const int cw = (int)((fp.max_x - fp.min_x) * CORNER_W_FRAC);
+    const int ch = (int)((fp.max_y - fp.min_y) * CORNER_H_FRAC);
+    uint32_t held = 0, now = 0;
+    for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
+        now |= state.front_bit[i];                      // no new reading: as before
+    uint64_t newest = 0;
+    for( int i = 0; i < n; i++ )
+        if( samples[i].timeStamp > newest )
+            newest = samples[i].timeStamp;
+    if( newest && newest < state.front_time )
+        state.front_time = newest - 1;                  // the clock went back: go on from here
+    for( ;; )
+    {
+        const SceTouchData* d = NULL;                   // the oldest one not used yet
+        for( int i = 0; i < n; i++ )
+            if( samples[i].timeStamp > state.front_time && (!d || samples[i].timeStamp < d->timeStamp) )
+                d = &samples[i];
+        if( !d )
+            break;
+        state.front_time = d->timeStamp;
+
+        for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
+            if( state.front_bit[i] && !report_present( *d, state.front_id[i] ) )
+                state.front_bit[i] = 0;                 // lifted
+        for( unsigned k = 0; k < d->reportNum && k < SCE_TOUCH_MAX_REPORT; k++ )
+        {
+            const SceTouchReport& r = d->report[k];
+            int  slot = -1;
+            bool owner = false;
+            for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
+            {
+                if( !state.front_bit[i] )               slot  = i;
+                else if( state.front_id[i] == r.id )    owner = true;
+            }
+            const bool top  = r.y < fp.min_y + ch, bottom = r.y > fp.max_y - ch;
+            const bool left = r.x < fp.min_x + cw, right  = r.x > fp.max_x - cw;
+            if( owner || slot < 0 || !(top || bottom) || !(left || right) )
+                continue;
+            state.front_id[slot]  = r.id;
+            state.front_bit[slot] = left ? (top ? VPAD_L2 : VPAD_L3) : (top ? VPAD_R2 : VPAD_R3);
+        }
+        now = 0;
+        for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
+            now |= state.front_bit[i];
+        held |= now;
+    }
+    return held | now;
+}
+
+static void vita_touch_zones( const SceTouchData* front, int front_num, const SceTouchData& back,
                               const panel& fp, const panel& bp, touch_zone_state& state )
 {
     uint32_t held = 0;
@@ -128,22 +188,7 @@ static void vita_touch_zones( const SceTouchData& front, const SceTouchData& bac
         if( state.back_id[s] >= 0 )
             held |= state.back_bit[s];
 
-    // Front corners: top-left/top-right = L2/R2 (stand-in while the rear pad
-    // returns blank reports), bottom-left/bottom-right = L3/R3. The corners
-    // are far apart, so no ownership tracking is needed here.
-    const int cw = (int)((fp.max_x - fp.min_x) * CORNER_W_FRAC);
-    const int ch = (int)((fp.max_y - fp.min_y) * CORNER_H_FRAC);
-    for( unsigned i = 0; i < front.reportNum; i++ )
-    {
-        const SceTouchReport& r = front.report[i];
-        const bool top    = r.y < fp.min_y + ch;
-        const bool bottom = r.y > fp.max_y - ch;
-        if( !top && !bottom )
-            continue;
-        if( r.x < fp.min_x + cw )       held |= top ? VPAD_L2 : VPAD_L3;
-        else if( r.x > fp.max_x - cw )  held |= top ? VPAD_R2 : VPAD_R3;
-    }
-
+    held |= vita_front_corners( front, front_num, fp, state );
     state.held = held;
 }
 
@@ -303,14 +348,20 @@ static uint32_t read_pads( vita_pad& pad, uint32_t touch )
 
 void vita_input_poll( vita_pad& pad )
 {
-    SceTouchData front, back;
-    memset( &front, 0, sizeof(front) );
+    static const int FRONT_SAMPLES = 8;                 // 8 readings at 60 a second: frames of up to 133 ms
+    SceTouchData fronts[FRONT_SAMPLES], back;
+    memset( fronts, 0, sizeof(fronts) );
     memset( &back,  0, sizeof(back) );
-    int pf = sceTouchPeek( SCE_TOUCH_PORT_FRONT, &front, 1 );
+    int pf = sceTouchPeek( SCE_TOUCH_PORT_FRONT, fronts, FRONT_SAMPLES );
     int pb = sceTouchPeek( SCE_TOUCH_PORT_BACK,  &back,  1 );
-    if( pf < 0 ) front.reportNum = 0;
+    if( pf < 0 ) pf = 0;                                // a PS TV
     if( pb < 0 ) back.reportNum  = 0;
-    vita_touch_zones( front, back, s_front, s_back, s_zones );
+    vita_touch_zones( fronts, pf, back, s_front, s_back, s_zones );
+    int newest = 0;
+    for( int i = 1; i < pf; i++ )
+        if( fronts[i].timeStamp > fronts[newest].timeStamp )
+            newest = i;
+    const SceTouchData& front = fronts[newest];
 
     const uint32_t buttons = read_pads( pad, s_zones.held );
 
