@@ -1907,6 +1907,11 @@ void BuildPoints( vector3* pOutPos, s32 nPos, vector3* pSourcePt, vector3* pSour
     for (i=1;i<nPos;i++,CurT+=TStep)
     {       
         s32 iBase = (s32)(CurT / ChunkSize);
+#if defined(TARGET_VITA)
+        // TARGET_VITA: at the end of the curve (T = 1) CurT reaches 1 and the piece after the last one was
+        // read, past the end of pSourcePt and pSourceNrm. The end belongs to the last piece.
+        iBase = MIN( iBase, nSource - 2 );
+#endif
         f32 LocalT = (CurT - (iBase * ChunkSize)) / ChunkSize;
 
         pOutPos[i] = GetSplinePos( pSourcePt[ iBase ],
