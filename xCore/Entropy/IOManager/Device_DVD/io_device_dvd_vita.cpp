@@ -25,6 +25,8 @@
 #include "io_device_dvd.hpp"
 
 #include <psp2/io/fcntl.h>
+#include <psp2/kernel/threadmgr.h>
+#include "vita_log.hpp"
 
 //==============================================================================
 //  Defines
@@ -158,6 +160,38 @@ xbool io_device_dvd::PhysicalOpen( const char* pFilename, io_device_file* pFile,
 }
 
 //==============================================================================
+//  A valid read can fail once and work the next moment: seen twice on 2026-12-26,
+//  both times a 64 KB piece of a sound stream whose data on the card was good. So
+//  try again, 0.4 s in all at the most: the other reads wait in the queue meanwhile.
+
+static xbool ReadWithRetry( SceUID fd, void* pBuffer, s32 Length, s32 Offset, const char* pName )
+{
+    static const s32 s_WaitMS[] = { 2, 20, 100, 300 };      // before each new try
+    const s32        nWaits     = sizeof(s_WaitMS) / sizeof(s_WaitMS[0]);
+
+    for( s32 i = 0; ; i++ )
+    {
+        const s32 Read = sceIoPread( fd, pBuffer, Length, Offset );
+        if( Read == Length )
+        {
+            if( i > 0 )
+                vita_log( VB_INFO, "card read: %s at %d worked on try %d", pName, (int)Offset, (int)i + 1 );
+            return TRUE;
+        }
+
+        // Read is an error code (negative), or fewer bytes than asked for.
+        vita_log( VB_INFO, "card read FAILED: %s, %d bytes at %d, try %d of %d: returned 0x%08X",
+                  pName, (int)Length, (int)Offset, (int)i + 1, (int)nWaits + 1, (unsigned)Read );
+        if( i == nWaits )
+        {
+            vita_log_flush();                               // a dev build stops at the caller's ASSERT
+            return FALSE;
+        }
+        sceKernelDelayThread( s_WaitMS[i] * 1000 );
+    }
+}
+
+//==============================================================================
 //  sceIoPread reads at an offset without a separate seek, so concurrent reads
 //  on one handle cannot race on the file position.
 
@@ -166,8 +200,7 @@ xbool io_device_dvd::PhysicalRead( io_device_file* pFile, void* pBuffer, s32 Len
     (void)AddressSpace;
     LogPhysRead( pFile, Length, Offset );
 
-    s32 Read = sceIoPread( (SceUID)(s32)pFile->Handle, pBuffer, Length, Offset );
-    xbool Success = (Read == Length);
+    xbool Success = ReadWithRetry( (SceUID)(s32)pFile->Handle, pBuffer, Length, Offset, pFile->Filename );
     ReadCallback( Success );
     return Success;
 }

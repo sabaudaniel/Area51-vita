@@ -119,6 +119,7 @@ add_library(entropy_io STATIC
 # (other platforms), io_device_cache (PS2/Xbox hard-disk cache), device_net
 # (network file system for dev kits), io_stdio (empty stubs).
 target_link_libraries(entropy_io PUBLIC x_files)
+target_include_directories(entropy_io PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)   # vita_log.hpp
 target_compile_options(entropy_io PRIVATE ${VITA_QUIET} ${VITA_RETURN_TRAP})
 
 # ---- The game ----------------------------------------------------------------
