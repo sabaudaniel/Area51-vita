@@ -161,10 +161,6 @@ enum rumble_type { RUMBLE_NONE, RUMBLE_START, RUMBLE_RUNNING };
 // The Xbox takes 0.04 off per update, at 30 updates a second. By time here: the port runs at up to 60.
 static const f32   RUMBLE_FADE_PER_SEC = 0.04f * 30.0f;
 
-// The Xbox turns full intensity into 65536 for the heavy motor, which its 16-bit value holds as 0: from an event
-// of 0.5 up only the light motor runs. Kept as players had it; FALSE runs both.
-static const xbool RUMBLE_XBOX_HEAVY_WRAP = TRUE;
-
 static rumble_type s_RumbleType;
 static f32         s_RumbleIntensity;
 static f32         s_RumbleDuration;        // seconds left
@@ -202,14 +198,9 @@ static void UpdateRumble( void )
 
     if( s_RumbleType == RUMBLE_START )
     {
+        // Both motors, also at full strength. The Xbox lost the heavy one there: its 65536 does not fit in 16 bits.
         const f32 I = s_RumbleIntensity;
-        if( I >= 1.0f )
-        {
-            s_RumbleSmall = 255;
-            s_RumbleLarge = RUMBLE_XBOX_HEAVY_WRAP ? 0 : 255;
-        }
-        else
-            s_RumbleSmall = s_RumbleLarge = (I > 0.0f) ? (s32)(I * 256.0f) : 0;
+        s_RumbleSmall = s_RumbleLarge = (I >= 1.0f) ? 255 : (I > 0.0f) ? (s32)(I * 256.0f) : 0;
         s_RumbleType = RUMBLE_RUNNING;
     }
     else if( s_RumbleType == RUMBLE_RUNNING )
