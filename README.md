@@ -52,12 +52,16 @@ waits below involves the Greys, the Illuminati and a certain Moon landing.
 | Use, reload | Square | Square |
 | Fire | R | R2 |
 | Aim down sights | L | L2 |
+| Previous / next weapon | Triangle / Circle | Triangle / Circle |
 | Lean left / right | D-pad left / right | D-pad left / right |
 | Turn into a mutant and back, once unlocked | D-pad up | D-pad up |
 | Grenade | Touch, top right | L1 |
 | Melee | Touch, bottom right | R1 |
 | Crouch | Touch, bottom left | R3 |
 | Flashlight | Touch, top left | L3 |
+| Mutant: fire parasites | R | R2 |
+| Mutant: fire contagion | Touch, top right | L1 |
+| Show objective | Select | Select |
 | Pause | Start | Start |
 
 The touch areas are the corners of the front screen. To use the scanner, hold fire on the target for
