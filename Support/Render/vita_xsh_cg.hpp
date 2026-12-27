@@ -7,10 +7,10 @@
 //  same fragments the same way (vita_shader_mgr.cpp) and translates the result
 //  here, instruction by instruction, into a Cg program for the console's own
 //  compiler. One translator instead of 74 hand ports keeps the maths exactly
-//  the Xbox's (vita/docs/RENDERER_PLAN.md, R3).
+//  the Xbox's.
 //
-//  No game headers: the translator builds and is tested on a PC as well
-//  (vita/scripts/test_xsh_cg.sh).
+//  No game headers, so that the translator also builds on a PC, where it can be
+//  tested without a console.
 //
 //==============================================================================
 #ifndef VITA_XSH_CG_HPP

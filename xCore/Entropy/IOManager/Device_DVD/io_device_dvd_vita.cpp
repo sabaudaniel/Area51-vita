@@ -32,7 +32,7 @@
 //  Defines
 //==============================================================================
 
-// Where the game data lives on the card (see vita/README.md).
+// Where the game data lives on the card (README.md, How to install).
 #define VITA_DATA_PREFIX    "ux0:data/area51/game/"
 
 // Reads are split into pieces of this size, each a separate card request.

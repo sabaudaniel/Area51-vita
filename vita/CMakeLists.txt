@@ -78,7 +78,7 @@ list(FILTER XFILES_SRC EXCLUDE REGEX
 # non-void function": GCC then emits no code for the missing return and the call
 # runs into the next function in memory. Two guards:
 #  - VITA_SWEEP_RETURN_TYPE=ON (separate build dir) swaps -w for -Wreturn-type,
-#    to list every such function (vita/scripts/wsl_sweep_return_type.sh);
+#    to list every such function;
 #  - -fsanitize=return with -fsanitize-trap=return (C++ only, no runtime library)
 #    makes a missed one trap inside its own function instead.
 option(VITA_SWEEP_RETURN_TYPE "Report missing returns instead of hiding warnings" OFF)

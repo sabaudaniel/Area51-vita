@@ -5,7 +5,7 @@
 //  R0: every function is a stub that logs its first call and returns a zero
 //  value; the log shows which parts of the renderer the game reaches. Stubs are
 //  replaced stage by stage (R1 eng, R2 textures/draw, R3 shaders, R4 rigid,
-//  R5 skinned, R6 shadows/fog, R7 post effects: vita/docs/RENDERER_PLAN.md).
+//  R5 skinned, R6 shadows/fog, R7 post effects).
 //  Generated once from platform_Render.hpp; edit by hand from here on.
 //==============================================================================
 

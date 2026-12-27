@@ -3,7 +3,7 @@
 //
 //  The Vita reports itself as PS2 pad 0 (INPUT_PS2_* gadgets), so the game's
 //  PS2 control code and button prompts work unchanged. Buttons, sticks and the
-//  touch zones come from vita/src/vita_input.cpp (control scheme: vita/README.md).
+//  touch zones come from vita/src/vita_input.cpp (control scheme: vita_input.hpp).
 //  Behaviour follows the PS2 driver (xCore/Entropy/PS2/ps2_pad.cpp):
 //    - button bit = gadget - INPUT_PS2_BTN_L2, in the PS2 pad's own order
 //    - stick Y is positive up (the PS2 negates the raw axis, so does this)

@@ -2,7 +2,7 @@
 //  vita_private.hpp -- Vita engine internals the game code reaches into.
 //
 //  The Xbox build includes Entropy/Xbox/xbox_private.hpp from Entropy.hpp; the
-//  game's Xbox render path (kept on the Vita, see vita/branch_decisions.txt)
+//  game's Xbox render path (kept on the Vita)
 //  uses a few of its types. This header gives the Vita the same interfaces.
 //==============================================================================
 #ifndef VITA_PRIVATE_HPP

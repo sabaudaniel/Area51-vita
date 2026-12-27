@@ -3,8 +3,8 @@
 //
 //  The main loop on the GPU. eng_Init starts the display (vita/src/vita_gxm.cpp)
 //  and input; eng_PageFlip ends the frame's GPU scene and begins the next with a
-//  clear. R2: draw_* and textures (vita_draw.cpp, vita_vram.cpp); the game's 3D
-//  renderer arrives in R3-R7 (vita/docs/RENDERER_PLAN.md).
+//  clear. draw_* and textures are in vita_draw.cpp and vita_vram.cpp, the game's 3D
+//  renderer in Support/Render (vita_Render.cpp).
 //
 //  Screen space: the game sees the Xbox's 640x480 with g_b480P set, the
 //  Xbox "480p widescreen" mode (16:9 projection on a 640x480 frame, main.cpp).
