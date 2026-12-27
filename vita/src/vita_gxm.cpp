@@ -165,6 +165,8 @@ static SceGxmFragmentProgram*        s_post_fp[VITA_POST_BLENDS];   // R8d: the 
 static SceGxmFragmentProgram*        s_blend_fp;     // R8d: the blit program, alpha blended
 static SceGxmFragmentProgram*        s_bright_fp;    // R8d: the clear program, blended 2 * colour * frame
 static SceGxmFragmentProgram*        s_floor_fp;     // the clear program, blended frame - colour
+static SceGxmFragmentProgram*        s_invert_fp;    // the clear program, blended colour * (1 - frame)
+static SceGxmFragmentProgram*        s_square_fp;    // the clear program, blended frame * frame + colour * frame
 static SceGxmFragmentProgram*        s_convert_fp;   // the clear program, blended frame * colour - colour * alpha
 static const SceGxmProgramParameter* s_scope_dst;
 static const SceGxmProgramParameter* s_scope_uv0;
@@ -438,6 +440,21 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
         {
             s_convert_fp = NULL;
             vita_log( VB_INFO, "GXM: colour conversion program not made: ColourBoost stays off" );
+        }
+        // The brightness slider's curve (vita_gxm_set_lift). Optional.
+        m.colorFunc = SCE_GXM_BLEND_FUNC_ADD;
+        m.colorSrc  = SCE_GXM_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
+        m.colorDst  = SCE_GXM_BLEND_FACTOR_ZERO;
+        const int inv = sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
+                                                                  SCE_GXM_MULTISAMPLE_NONE, &m, vp, &s_invert_fp );
+        m.colorSrc  = SCE_GXM_BLEND_FACTOR_DST_COLOR;
+        m.colorDst  = SCE_GXM_BLEND_FACTOR_DST_COLOR;
+        const int sqr = sceGxmShaderPatcherCreateFragmentProgram( s_patcher, fid, SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
+                                                                  SCE_GXM_MULTISAMPLE_NONE, &m, vp, &s_square_fp );
+        if( inv < 0 || sqr < 0 )
+        {
+            s_invert_fp = s_square_fp = NULL;
+            vita_log( VB_INFO, "GXM: brightness curve programs not made (0x%08X, 0x%08X)", (unsigned)inv, (unsigned)sqr );
         }
     }
 
@@ -1111,6 +1128,18 @@ void vita_gxm_set_brightness( float gain, unsigned floor )
     s_bright_gain = gain < 0.0f ? 0.0f : gain > 2.0f ? 2.0f : gain;
 }
 
+// A gain leaves dark parts dark: it can only draw a straight line. Squaring the inverted frame bends
+// the line, as the Xbox's gamma ramp does, with plain blends: no new shader, no copy of the frame.
+static unsigned s_lift_scale;           // 0 = off
+static unsigned s_lift_mix;
+void vita_gxm_set_lift( unsigned scale, unsigned mix )
+{
+    s_lift_scale = scale > 255 ? 255 : scale;
+    s_lift_mix   = mix > 255 ? 255 : mix;
+}
+
+static uint32_t grey( uint32_t v ) { return 0xFF000000u | (v << 16) | (v << 8) | v; }
+
 // The Xbox's final colour conversion as its shipped shader does it (PS0009 in shaders.psl; the comment in
 // PS0009.psh describes another one): 2 * frame, held at white, then blue * 0.894 and all minus 19.25 / 255.
 // Two blends, no texture read. One alpha serves all channels, so blue loses 18 and the others 20 of 255.
@@ -1520,6 +1549,12 @@ void vita_gxm_end_frame( void )
     if( s_cur_target )
         vita_gxm_target_end( false );
     open_pending_scene();               // a frame without a draw still gets its clear
+    if( s_lift_scale && s_invert_fp && s_square_fp )
+    {
+        draw_clear( grey( s_lift_scale ), s_invert_fp );
+        draw_clear( grey( s_lift_mix ),   s_square_fp );
+        draw_clear( grey( 255 ),          s_invert_fp );
+    }
     if( s_floor_fp && s_bright_floor )  // before the gain, so that white stays white
     {
         const uint32_t f = s_bright_floor;

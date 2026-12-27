@@ -144,6 +144,9 @@ void  vita_gxm_lowres_end    ( void );
 void  vita_gxm_fast_quad     ( vita_fast_program p, const SceGxmTexture* src, const float dst[4], const float uv[4], float depth );
 // Every finished frame: (colour - floor / 255) times gain (0..2). Gain 1 and floor 0: no pass.
 void  vita_gxm_set_brightness( float gain, unsigned floor );
+// Before the two above: lifts dark parts, 1 - (a * a + mix * a) with a = scale * (1 - colour), all of 255.
+// Scale 0: off.
+void  vita_gxm_set_lift      ( unsigned scale, unsigned mix );
 // The Xbox's final colour conversion, over what the screen's scene holds so far. Not ready: draws nothing.
 bool  vita_gxm_colour_ready  ( void );
 void  vita_gxm_colour_convert( void );

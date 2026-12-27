@@ -1472,8 +1472,17 @@ void  xbox_GetRes( s32& XRes, s32& YRes ) { eng_GetRes( XRes, YRes ); }
 // The ramp also raises the contrast: ramp * 1.0811 - 2.068 (of 255). config.ini Contrast: 1 = with
 // it (default), 0 = the gain alone, 2 = A/B every 10 s. The black level is taken off before the gain
 // (vita_gxm.cpp), in whole steps of 255. With the slider in the middle the result is within 2 of 255
-// of the Xbox's ramp; away from it only mid grey is met, as without the contrast.
-static f32 s_Brightness = 0.5f;
+// of the Xbox's ramp. A gain hardly lifts dark parts, so from slider 0.6 up the ramp's bend is drawn
+// first (vita_gxm_set_lift): within 7 of 255 at 0.75, up to 25 at 1.0. Below 0.6 only mid grey is met.
+// The Vita's screen shows the Xbox's middle setting darker than a TV of its time: 0.75 looks right on it.
+static const f32 DEFAULT_BRIGHTNESS = 0.75f;
+static f32 s_Brightness = DEFAULT_BRIGHTNESS;
+
+// The blends' constants (of 255) fitted to the ramp, slider 0.6 to 1.0 in steps of 0.05; the gain is
+// of 127.5 (127 and 128 cost no pass). The mix follows from the scale: 255 at colour 0, so that black stays black.
+struct lift_fit { u8 Scale, Floor, Gain; };
+static const lift_fit s_LiftFit[] = { { 158, 3, 126 }, { 158, 2, 130 }, { 164, 0, 130 }, { 182, 0, 128 },
+                                      { 214, 0, 127 }, { 230, 0, 127 }, { 248, 0, 127 }, { 251, 0, 131 }, { 254, 0, 136 } };
 
 static void ApplyBrightness( void )
 {
@@ -1491,12 +1500,22 @@ static void ApplyBrightness( void )
     }
     else
         vita_gxm_set_brightness( x_pow( 2.0f, 0.925f * (s_Brightness - 0.5f) ), 0 );
+    if( bOn && s_Brightness > 0.595f )
+    {
+        const s32       i    = (s32)((MIN( s_Brightness, 1.0f ) - 0.6f) * 20.0f + 0.5f);
+        const lift_fit& Fit  = s_LiftFit[i];
+        const u32       Mix  = (255 * 255 - Fit.Scale * Fit.Scale + Fit.Scale - 1) / Fit.Scale;
+        vita_gxm_set_lift( Fit.Scale, Mix );
+        vita_gxm_set_brightness( Fit.Gain / 127.5f, Fit.Floor );
+    }
+    else
+        vita_gxm_set_lift( 0, 0 );
     if( s_Contrast == 2 && bOn != s_bWasOn )
         vita_log( VB_INFO, "Contrast A/B: %s", bOn ? "ON" : "OFF" );
     s_bWasOn = bOn;
 }
 
-f32   xbox_GetDefaultBrightness( void )          { return 0.5f; }
+f32   xbox_GetDefaultBrightness( void )          { return DEFAULT_BRIGHTNESS; }
 f32   xbox_GetBrightness       ( void )          { return s_Brightness; }
 void  xbox_SetBrightness       ( f32 Brightness )
 {
