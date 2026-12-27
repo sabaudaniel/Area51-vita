@@ -53,7 +53,6 @@ static const f32 s_idle_timeout_min             = 5.f;
 static const f32 s_ilde_timout_max              = 8.f;
 static const f32 s_DebounceDuration             = 0.5f;
 #if defined(TARGET_VITA)
-xbool        vita_ControllerInUse( void );      // vita_engine_input.cpp
 static xbool HoldsToAim          ( new_weapon* pWeapon );
 static xbool s_bAimPressUsed = FALSE;
 
@@ -68,7 +67,7 @@ static xbool TakeAimPress( new_weapon* pWeapon )
         return TRUE;
     if( s_bAimPressUsed )
         return FALSE;
-    s_bAimPressUsed = vita_ControllerInUse();
+    s_bAimPressUsed = TRUE;
     return TRUE;
 }
 #endif
