@@ -52,6 +52,26 @@
 static const f32 s_idle_timeout_min             = 5.f;
 static const f32 s_ilde_timout_max              = 8.f;
 static const f32 s_DebounceDuration             = 0.5f;
+#if defined(TARGET_VITA)
+xbool        vita_ControllerInUse( void );      // vita_engine_input.cpp
+static xbool HoldsToAim          ( new_weapon* pWeapon );
+static xbool s_bAimPressUsed = FALSE;
+
+void vita_AimReleased( void )                   // PlayerInput.cpp
+{
+    s_bAimPressUsed = FALSE;
+}
+
+static xbool TakeAimPress( new_weapon* pWeapon )
+{
+    if( HoldsToAim( pWeapon ) )
+        return TRUE;
+    if( s_bAimPressUsed )
+        return FALSE;
+    s_bAimPressUsed = vita_ControllerInUse();
+    return TRUE;
+}
+#endif
 
 #ifdef ksaffel
 static xbool g_ShowViewPosition = FALSE;
@@ -794,7 +814,11 @@ void player::UpdateIdle( const f32& DeltaTime )
             }
             else
             {
+#if defined(TARGET_VITA)
+                if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) && TakeAimPress( GetCurrentWeaponPtr() ) )
+#else
                 if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) )            
+#endif
                 {
                     SetAnimState( ANIM_STATE_ZOOM_IN );
                 }
@@ -918,7 +942,11 @@ void player::UpdateRun( const f32& DeltaTime )
             }
             else
             {
+#if defined(TARGET_VITA)
+                if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) && TakeAimPress( GetCurrentWeaponPtr() ) )
+#else
                 if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) )
+#endif
                 {
                     SetAnimState( ANIM_STATE_ZOOM_IN );
                 }
@@ -1962,7 +1990,11 @@ void player::UpdateReload( const f32& DeltaTime )
         {
             SetAnimState( ANIM_STATE_ALT_FIRE );
         }
+#if defined(TARGET_VITA)
+        else if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) && TakeAimPress( pWeapon ) )
+#else
         else if( IsAnimStateAvailable2( m_CurrentWeaponItem, ANIM_STATE_ZOOM_IN ) )
+#endif
         {
             SetAnimState( ANIM_STATE_ZOOM_IN );
         }
@@ -2751,7 +2783,7 @@ void player::UpdateZoomIdle( const f32& DeltaTime )
         }
     }
 #if defined(TARGET_VITA)
-    else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) && !HoldsToAim( pWeapon ) )
+    else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) && !HoldsToAim( pWeapon ) && TakeAimPress( pWeapon ) )
 #else
     else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) )
 #endif
@@ -2877,7 +2909,7 @@ void player::UpdateZoomRun( const f32& DeltaTime )
         }
     }
 #if defined(TARGET_VITA)
-    else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) && !HoldsToAim( pWeapon ) )
+    else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) && !HoldsToAim( pWeapon ) && TakeAimPress( pWeapon ) )
 #else
     else if ( IsAltFiring() && (m_DebounceTime > s_DebounceDuration) )
 #endif

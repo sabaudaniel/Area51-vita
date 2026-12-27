@@ -227,7 +227,7 @@ static bool sticks_pushed( const SceCtrlData& c )
 //   port 1: the first controller on a PS TV, or on a Vita with MiniVitaTV
 // touch: the touch areas held this frame, which only the Vita has.
 // Fills in pad.controller and the sticks, returns the SCE_CTRL_ buttons.
-static uint32_t read_pads( vita_pad& pad, uint32_t touch )
+static uint32_t read_pads( vita_pad& pad, uint32_t& touch )
 {
     SceCtrlData ctrl;
     memset( &ctrl, 0, sizeof(ctrl) );
@@ -270,9 +270,19 @@ static uint32_t read_pads( vita_pad& pad, uint32_t touch )
     const uint32_t  ANY = SCE_CTRL_CROSS | SCE_CTRL_CIRCLE | SCE_CTRL_SQUARE | SCE_CTRL_TRIANGLE | SCE_CTRL_UP | SCE_CTRL_DOWN |
                           SCE_CTRL_LEFT | SCE_CTRL_RIGHT | SCE_CTRL_START | SCE_CTRL_SELECT | SCE_CTRL_L1 | SCE_CTRL_R1;
     const uint32_t  EXTRA = SCE_CTRL_L2 | SCE_CTRL_R2 | SCE_CTRL_L3 | SCE_CTRL_R3;
-    bool vita_used = (touch & ~s_prev_touch) != 0;
-    bool pad_used  = false;
+    // ds4vita turns the DualShock 4's touchpad into touches on the Vita's screen, so a brush of it threw a
+    // grenade. While that controller is in use, take out every touch that starts, until it ends. The Vita's
+    // own L or R brings the touch areas back (below).
+    static uint32_t s_ignored;
+    const uint32_t  new_touch = touch & ~s_prev_touch;
+    const bool      travel    = ctrl.lt > 30 || ctrl.rt > 30;   // only the DualShock 4's triggers have it
     s_prev_touch = touch;
+    s_ignored   &= touch;
+    if( travel || (s_use_controller && s_type == SCE_CTRL_TYPE_DS4 && !s_port1) )
+        s_ignored |= new_touch;
+    touch &= ~s_ignored;
+    bool vita_used = (new_touch & touch) != 0;
+    bool pad_used  = false;
     if( s_type != SCE_CTRL_TYPE_UNPAIRED && sceCtrlPeekBufferPositive2( 1, &d, 1 ) > 0 && (s_tv || s_port1 || (d.buttons & ~ctrl.buttons)) )
     {
         if( !s_port1 )
@@ -301,6 +311,20 @@ static uint32_t read_pads( vita_pad& pad, uint32_t touch )
         const uint32_t pad_buttons = ctrl.buttons & EXTRA;
         pad_used   = (pad_buttons & ~s_prev_pad) != 0;
         s_prev_pad = pad_buttons;
+        if( s_type == SCE_CTRL_TYPE_DS4 )
+        {
+            // Its L2 and R2 arrive as the Vita's L and R do, but with travel
+            static bool s_prev_travel;
+            static int  s_no_travel;                // frames L or R has been down without any
+            pad_used     |= travel && !s_prev_travel;
+            s_prev_travel = travel;
+            if( !(ctrl.buttons & (SCE_CTRL_L1 | SCE_CTRL_R1)) )
+                s_no_travel = 0;
+            else if( ctrl.lt || ctrl.rt )
+                s_no_travel = -1;                   // not the Vita's, until it is let go
+            else if( s_no_travel >= 0 && s_no_travel < 3 && ++s_no_travel == 3 )
+                vita_used = true;
+        }
     }
     if( pad_used || s_tv )  use_controller( true );
     else if( vita_used )    use_controller( false );
@@ -363,7 +387,8 @@ void vita_input_poll( vita_pad& pad )
             newest = i;
     const SceTouchData& front = fronts[newest];
 
-    const uint32_t buttons = read_pads( pad, s_zones.held );
+    uint32_t       touch   = s_zones.held;
+    const uint32_t buttons = read_pads( pad, touch );
 
     // Only the Vita's own speakers need the louder mix
     static const bool s_tv = sceKernelIsPSVitaTV() > 0;
@@ -443,7 +468,7 @@ void vita_input_poll( vita_pad& pad )
         if( buttons & map[i].sce )
             held |= map[i].vpad;
     pad.buttons = held;
-    pad.touch   = s_zones.held & (VPAD_L2 | VPAD_R2 | VPAD_L3 | VPAD_R3);
+    pad.touch   = touch & (VPAD_L2 | VPAD_R2 | VPAD_L3 | VPAD_R3);
     held |= pad.touch;
 
     pad.pressed  = held & ~s_prev_held;

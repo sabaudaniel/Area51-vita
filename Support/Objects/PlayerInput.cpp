@@ -367,8 +367,16 @@ void player::UpdateStickInput( void )
 //===========================================================================
 
 
+#if defined(TARGET_VITA)
+void vita_AimReleased( void );                  // PlayerState.cpp
+#endif
+
 void player::OnButtonInput( void )
 {
+#if defined(TARGET_VITA)
+    if( !IsAltFiring() )
+        vita_AimReleased();
+#endif
     // don't allow player to switch weapons, zoom in, attack, etc.
     if( m_bHidePlayerArms )
     {
