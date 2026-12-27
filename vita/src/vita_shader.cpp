@@ -69,7 +69,7 @@ static bool load_compiler( void )
         vita_log( VB_INFO, "shaders: %s did not load (0x%08X)", s_module_paths[i], (unsigned)m );
     }
     vita_log( VB_INFO, "shaders: no libshacccg.suprx: only programs already in " CACHE_DIR " can be used "
-              "(extract it on the console: vita/docs/HARDWARE.md, Shaders)" );
+              "(README, How to install, says how to get it)" );
     return false;
 }
 
