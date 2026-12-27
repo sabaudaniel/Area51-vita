@@ -156,6 +156,8 @@ SceGxmContext*       vita_gxm_context( void );
 // context: vita_d3d.cpp skips state it already set, and sends it all again after a bump.
 extern uint32_t      vita_gxm_state_epoch;
 SceGxmShaderPatcher* vita_gxm_patcher( void );
+// Logs how full the patcher's memory pools are: a full one makes draws disappear.
+void vita_gxm_log_patcher( const char* why );
 // The clear's fragment program: reads no vertex output, so it goes with any vertex program.
 SceGxmFragmentProgram* vita_gxm_clear_program( void );
 

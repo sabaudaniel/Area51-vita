@@ -285,6 +285,18 @@ static program_info* GetInfo( const SceGxmProgram* pProgram )
     return &I;
 }
 
+// Only the first few are logged: a vertex program is tried again on every draw, and
+// one long session wrote 7000 such lines.
+static xbool LogPatchFailure( void )
+{
+    static s32 s_nLogged = 0;
+    if( s_nLogged >= 16 )
+        return FALSE;
+    s_nLogged++;
+    vita_gxm_log_patcher( "a program could not be patched" );
+    return TRUE;
+}
+
 // Rigid stream layout (shader_mgr.inl's declaration, as vita_Render.cpp copies it).
 static SceGxmVertexProgram* PatchedVP( program_info& I, xbool bColours, xbool bSkin )
 {
@@ -327,7 +339,8 @@ static SceGxmVertexProgram* PatchedVP( program_info& I, xbool bColours, xbool bS
     int r = sceGxmShaderPatcherCreateVertexProgram( vita_gxm_patcher(), I.Id, Attr, nAttr, Stream, 2, &p );
     if( r < 0 )
     {
-        vita_log( VB_INFO, "d3d: patching a vertex program (colour stream %d) failed (0x%08X)", bColours, (unsigned)r );
+        if( LogPatchFailure() )
+            vita_log( VB_INFO, "d3d: patching a vertex program (colour stream %d) failed (0x%08X)", bColours, (unsigned)r );
         p = NULL;
     }
     return p;
@@ -444,7 +457,8 @@ static SceGxmFragmentProgram* PatchedFP( program_info& F, const SceGxmProgram* p
                                                       SCE_GXM_MULTISAMPLE_NONE, bPlain ? NULL : &Info, pVP, &p );
     if( r < 0 )
     {
-        vita_log( VB_INFO, "d3d: patching a fragment program (blend key 0x%04X) failed (0x%08X)", Blend, (unsigned)r );
+        if( LogPatchFailure() )
+            vita_log( VB_INFO, "d3d: patching a fragment program (blend key 0x%04X) failed (0x%08X)", Blend, (unsigned)r );
         p = NULL;
     }
     // A failure is kept as NULL too, so that it is tried and logged once and not on every draw.
@@ -1444,6 +1458,13 @@ void vita_d3d_EndFrame( void )
               s_Stats.PixelConstsSent / n, s_Stats.PixelConsts / n, s_Stats.DepthDraws,
               s_Stats.PointDraws, s_Stats.PointWaiting,
               s_Stats.PointBy[0], s_Stats.PointBy[1], s_Stats.PointBy[2], s_Stats.PointOne );
+    static s32 s_nLastProg, s_nLastFP;
+    if( s_nProg != s_nLastProg || s_nFP != s_nLastFP )      // only when there is something new in them
+    {
+        s_nLastProg = s_nProg;
+        s_nLastFP   = s_nFP;
+        vita_gxm_log_patcher( "in use" );
+    }
     x_memset( &s_Stats, 0, sizeof(s_Stats) );
     s_StatsFrames = 0;
     s_StatsT0     = Now;

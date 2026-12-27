@@ -244,6 +244,8 @@ static const char s_clear_f_src[] =
     "    return uClearColor;\n"
     "}\n";
 
+enum { PATCHER_POOL_BYTES = 256 * 1024 };       // each of the shader patcher's three pools
+
 enum gpu_map { MAP_GXM, MAP_VERTEX_USSE, MAP_FRAGMENT_USSE };
 
 // Allocate a memblock and map it for the GPU. LPDDR blocks are 4 KiB units,
@@ -361,7 +363,10 @@ bool vita_gxm_init_gpu( vita_gxm_gpu_info& out )
 
     // Shader patcher: links registered programs to vertex formats and blend
     // states, and holds the patched USSE code.
-    const unsigned patcher_bytes = 64 * 1024, usse_bytes = 64 * 1024;
+    // Nothing is released before the game closes, so the pools must hold every
+    // combination a whole playthrough meets: 64 KiB each filled up after about 40
+    // minutes, and draws that needed a new one (enemies in mutant vision) vanished.
+    const unsigned patcher_bytes = PATCHER_POOL_BYTES, usse_bytes = PATCHER_POOL_BYTES;
     SceGxmShaderPatcherParams pp;
     memset( &pp, 0, sizeof(pp) );
     pp.hostAllocCallback  = patcher_host_alloc;
@@ -1628,6 +1633,15 @@ SceGxmContext*       vita_gxm_context( void )
     return s_ctx;
 }
 SceGxmShaderPatcher* vita_gxm_patcher( void ) { return s_patcher; }
+
+void vita_gxm_log_patcher( const char* why )
+{
+    vita_log( VB_INFO, "shader patcher: %s: buffer %u, vertex code %u, pixel code %u of %u KiB each", why,
+              sceGxmShaderPatcherGetBufferMemAllocated( s_patcher ) >> 10,
+              sceGxmShaderPatcherGetVertexUsseMemAllocated( s_patcher ) >> 10,
+              sceGxmShaderPatcherGetFragmentUsseMemAllocated( s_patcher ) >> 10,
+              (unsigned)PATCHER_POOL_BYTES >> 10 );
+}
 SceGxmFragmentProgram* vita_gxm_clear_program( void ) { return s_clear_fp; }
 
 void vita_gxm_shutdown( void )
