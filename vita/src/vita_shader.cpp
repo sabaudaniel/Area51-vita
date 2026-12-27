@@ -267,12 +267,16 @@ static bool add_entry( unsigned name, unsigned source, const void* program, unsi
     return ok;
 }
 
-static const entry* find_entry( unsigned name, unsigned source )
+// Under the lock: the background compiler adds entries too, and adding can move the table.
+static const SceGxmProgram* find_program( unsigned name, unsigned source )
 {
-    for( unsigned i = 0; i < s_count; i++ )
+    const void* p = NULL;
+    lock();
+    for( unsigned i = 0; i < s_count && !p; i++ )
         if( s_entries[i].name == name && s_entries[i].source == source )
-            return &s_entries[i];
-    return NULL;
+            p = s_entries[i].program;
+    unlock();
+    return (const SceGxmProgram*)p;
 }
 
 // Read once, at the first lookup. The buffer is never freed: programs in it
@@ -485,13 +489,13 @@ static void start_saver( void )
         vita_log( VB_INFO, "shaders: pack saver thread not created (0x%08X): saving on the game thread", (unsigned)s_saver );
 }
 
-static void program_added( void )
+static void program_added( bool may_save = true )
 {
     lock();
     if( !s_unsaved++ )
         s_first_unsaved = sceKernelGetProcessTimeWide();
     unlock();
-    if( s_saver < 0 && (!s_batch || sceKernelGetProcessTimeWide() - s_last_save > SAVE_EVERY_US) )
+    if( may_save && s_saver < 0 && (!s_batch || sceKernelGetProcessTimeWide() - s_last_save > SAVE_EVERY_US) )
         save_pack();                        // fallback: the old inline behaviour
 }
 
@@ -522,8 +526,8 @@ const SceGxmProgram* vita_shader_get( const char* name, const char* source, bool
     load_pack();
     unsigned hn = hash32( name, 2166136261u );
     unsigned h  = hash32( source, hash32( fragment ? "fp" : "vp", 2166136261u ) );
-    if( const entry* e = find_entry( hn, h ) )
-        return (const SceGxmProgram*)e->program;
+    if( const SceGxmProgram* known = find_program( hn, h ) )
+        return known;
 
     // A program from the per-file cache that came before the pack
     char path[128];
@@ -575,8 +579,9 @@ const SceGxmProgram* vita_shader_get( const char* name, const char* source, bool
 //  Background compiles (2026-12-21): a first-use miss during play hands the
 //  source to "vita_shader_bg" and the caller draws a fallback until it is
 //  ready. A first compile cost the game thread 0.5 s (318 ms of it loading the
-//  compiler). Only the game thread touches the entries and the pack lists; the
-//  worker fills in its job and flags it done.
+//  compiler). The worker puts the program in the pack itself, then flags the job
+//  done: a shader drawn only once is never polled again, and was compiled anew
+//  in every session because only the poll stored it (2026-12-27).
 //------------------------------------------------------------------------------
 
 #define MAX_ASYNC 64
@@ -614,6 +619,8 @@ static int bg_thread( SceSize, void* )
             j->program = prog;
             j->size    = size;
             j->ms      = (int)((sceKernelGetProcessTimeWide() - t0) / 1000);
+            if( ok && add_entry( j->hn, j->h, prog, size ) )
+                program_added( false );     // without a saver thread the game thread writes it, with its next one
             __sync_synchronize();
             // Last, after the barrier: vita_shader_poll takes the rest once this is not 0.
             j->state   = ok ? 1 : 2;
@@ -655,9 +662,9 @@ int vita_shader_request( const char* name, const char* source, bool fragment, co
     load_pack();
     unsigned hn = hash32( name, 2166136261u );
     unsigned h  = hash32( source, hash32( fragment ? "fp" : "vp", 2166136261u ) );
-    if( const entry* e = find_entry( hn, h ) )
+    if( const SceGxmProgram* known = find_program( hn, h ) )
     {
-        *out = (const SceGxmProgram*)e->program;
+        *out = known;
         return 0;
     }
     int slot = -1;
@@ -695,8 +702,6 @@ int vita_shader_poll( int ticket, const SceGxmProgram** out )
     if( j->state == 1 )
     {
         vita_log( VB_INFO, "shaders: %s compiled in the background in %d ms (%u bytes)", j->name, j->ms, j->size );
-        if( add_entry( j->hn, j->h, j->program, j->size ) )
-            program_added();
         *out = (const SceGxmProgram*)j->program;
     }
     else
