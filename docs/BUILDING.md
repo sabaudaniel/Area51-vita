@@ -35,3 +35,22 @@ compiler is needed on the PC.
 | `Apps/`, `Support/`, `xCore/`, `MiscUtils/` | Original game and engine source |
 | `tools/` | Preparation of the player's own game files |
 | `docs/` | Documentation |
+
+## French build (experimental)
+
+The default build keeps its existing language selection. To select French regardless
+of the console language, build a separate VPK and prepare the movies with track 1.
+
+```bash
+cmake -S vita -B build/vita-fr -G Ninja -DCMAKE_BUILD_TYPE=Release -DVITA_RELEASE=ON -DVITA_FRENCH=ON
+cmake --build build/vita-fr --target area51_game.vpk
+```
+
+Use the data package described in the README. From a fresh copy of that package,
+run `python3 setup/prepare_data.py "path/to/disc.iso" --lang 1` with FFmpeg available.
+Use your own Xbox image containing French text, dialogue and movie tracks.
+The VPK and the default build share a title ID.
+
+Vita-specific labels live in the dialog sources. Additional French text for entries
+left in English is in `vita/french.json`. Keep the original string IDs and credit
+control markers. The build generates the 16-bit string table automatically.

@@ -253,11 +253,19 @@ xbool dlg_pause_main::Create( s32                        UserID,
     player_profile& Profile = g_StateMgr.GetActiveProfile( 0 );
     if( Profile.m_bInvertY )
     {
+#ifdef VITA_FRENCH
+        m_pInvertYText->SetLabel( xwstring( "Inversion axe Y" ) );
+#else
         m_pInvertYText->SetLabel( xwstring( "Y-Axis INVERTED" ) );
+#endif
     }
     else
     {
+#ifdef VITA_FRENCH
+        m_pInvertYText->SetLabel( xwstring( "Axe Y normal" ) );
+#else
         m_pInvertYText->SetLabel( xwstring( "Y-Axis NORMAL" ) );
+#endif
     }
     m_pInvertYText->SetLabelFlags( ui_font::h_center|ui_font::v_top );
     m_pInvertYText->UseSmallText(TRUE);

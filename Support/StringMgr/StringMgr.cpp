@@ -270,6 +270,32 @@ void FillString( const xwchar* pString )
 
 //==============================================================================
 
+#ifdef VITA_FRENCH
+#include "french_strings.inc"
+
+// Only replace existing entries. Keep the disc's normal lookup and platform tags.
+static const xwchar* FrenchText( const xwchar* id, const xwchar* original )
+{
+    if( x_GetLocale() != XL_LANG_FRENCH )
+        return original;
+
+    s32 lo = 0;
+    s32 hi = sizeof(s_French) / sizeof(s_French[0]);
+    while( lo < hi )
+    {
+        const s32 mid = lo + (hi - lo) / 2;
+        const s32 cmp = x_wstrcmp( id, s_French[mid].key );
+        if( cmp == 0 )
+            return s_French[mid].text;
+        if( cmp < 0 )
+            hi = mid;
+        else
+            lo = mid + 1;
+    }
+    return original;
+}
+#endif
+
 const xwchar* string_table::GetAt( s32 Index ) const
 {
     const xwchar* pString = NULL;
@@ -283,6 +309,9 @@ const xwchar* string_table::GetAt( s32 Index ) const
         if( g_bShowStringID )
             return pString;
 #endif
+#ifdef VITA_FRENCH
+        const xwchar* originalID = pString;
+#endif
         pString += x_wstrlen( pString );
         pString++;
 
@@ -291,7 +320,11 @@ const xwchar* string_table::GetAt( s32 Index ) const
             FillString(pString);    // modifies string
 #endif
 
+#ifdef VITA_FRENCH
+        return FrenchText( originalID, pString );
+#else
         return pString;
+#endif
     }
 
     return NULL;
@@ -393,6 +426,9 @@ const xwchar* string_table::FindString( const char* lookupString ) const
             if( g_bShowStringID )
                 return pString;
 #endif
+#ifdef VITA_FRENCH
+            const xwchar* originalID = pString;
+#endif
             pString += x_wstrlen(pString);
             pString++;
 
@@ -401,7 +437,11 @@ const xwchar* string_table::FindString( const char* lookupString ) const
                 FillString(pString);    // modifies string
 #endif
 
-            return( pString );    
+#ifdef VITA_FRENCH
+            return FrenchText( originalID, pString );
+#else
+            return pString;
+#endif
         }
     }
     return(NULL);

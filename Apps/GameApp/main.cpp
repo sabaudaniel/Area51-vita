@@ -1692,7 +1692,12 @@ void DoStartup( void )
 
     // get language setting and check for default language.
     x_language DefaultLanguage = x_GetConsoleLanguage();
+#ifdef VITA_FRENCH
+    // The retail territory check would otherwise force English on Vita.
+    x_SetLocale( XL_LANG_FRENCH );
+#else
     x_SetLocale( CheckLanguageSupport( DefaultLanguage ) );
+#endif
 
 #if !defined( CONFIG_RETAIL )
     if( g_CmdLineLanguage != -1 )
