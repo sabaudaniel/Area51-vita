@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#define LOG_PATH "ux0:data/area51/log.txt"
+
 static SceUID  s_fd = -1;
 static SceInt64 s_t0;
 
@@ -36,21 +38,80 @@ static SceUID  s_wake = -1;             // signals the writer early when a buffe
 static void lock  ( SceKernelLwMutexWork* m ) { if( s_lock_ok ) sceKernelLockLwMutex  ( m, 1, NULL ); }
 static void unlock( SceKernelLwMutexWork* m ) { if( s_lock_ok ) sceKernelUnlockLwMutex( m, 1 ); }
 
-// Take the filled buffer and write it; optionally commit the file to the card.
-static void write_out( bool sync )
+// The buffer being written, under s_io. It stays here until the card has taken all of
+// it: a write that fails keeps the rest for the next call.
+static int      s_out;                  // which buffer
+static int      s_out_len;
+static int      s_out_pos;              // bytes already written
+static bool     s_ready;                // vita_log_init has opened the log
+static SceInt64 s_reopen_time;          // of the last reopen
+static int      s_error;                // the write error that made it necessary
+static int      s_dropped;              // lines lost because both buffers were full
+
+// The open file stops working when the console sleeps (writes return 0x80010013). Open
+// it again and add to its end, at most once a second: the caller may be the game thread.
+static bool reopen( void )
 {
+    const SceInt64 now = sceKernelGetProcessTimeWide();
+    if( s_reopen_time && now - s_reopen_time < 1000 * 1000 )
+        return false;
+    s_reopen_time = now;
+    s_fd = sceIoOpen( LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0666 );
+    return s_fd >= 0;
+}
+
+// Write the rest of s_out. False: the card did not take it, try later.
+static bool drain( bool* reopened )
+{
+    while( s_out_pos < s_out_len )
+    {
+        if( s_fd < 0 )
+        {
+            if( !reopen() )
+                return false;
+            *reopened = true;
+        }
+        const int n = sceIoWrite( s_fd, s_buf[s_out] + s_out_pos, s_out_len - s_out_pos );
+        if( n > 0 )
+        {
+            s_out_pos += n;
+            continue;
+        }
+        s_error = n;
+        sceIoClose( s_fd );
+        s_fd = -1;
+    }
+    return true;
+}
+
+// Take the filled buffer and write it; optionally commit the file to the card.
+// False: the text is still waiting, so the buffers were not swapped.
+static bool write_out( bool sync )
+{
+    bool reopened = false;
     lock( &s_io );
-    lock( &s_lock );
-    int idx = s_cur;
-    int len = s_len;
-    s_cur ^= 1;
-    s_len  = 0;
-    unlock( &s_lock );
-    if( s_fd >= 0 && len > 0 )
-        sceIoWrite( s_fd, s_buf[idx], len );
+    bool ok = !s_ready || drain( &reopened );       // text left from a failed write goes first
+    if( ok )
+    {
+        lock( &s_lock );
+        s_out     = s_cur;
+        s_out_len = s_ready ? s_len : 0;            // before vita_log_init there is no file: discard
+        s_out_pos = 0;
+        s_cur ^= 1;
+        s_len  = 0;
+        unlock( &s_lock );
+        ok = drain( &reopened );
+    }
     if( s_fd >= 0 && sync )
         sceIoSyncByFd( s_fd, 0 );
+    const int error = s_error;
+    const int lost  = s_dropped;
+    if( ok && reopened )
+        s_dropped = 0;
     unlock( &s_io );
+    if( ok && reopened )
+        vita_log( VB_INFO, "log.txt stopped taking text (0x%08X) and was opened again, %d lines lost", (unsigned)error, lost );
+    return ok;
 }
 
 static int log_writer_thread( SceSize, void* )
@@ -99,8 +160,9 @@ void vita_log_init( void )
     sceIoMkdir( "ux0:data/area51", 0777 );
     // Keep the previous boot's log: a restart after a crash used to wipe it.
     sceIoRemove( "ux0:data/area51/log.prev.txt" );
-    sceIoRename( "ux0:data/area51/log.txt", "ux0:data/area51/log.prev.txt" );
-    s_fd = sceIoOpen( "ux0:data/area51/log.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666 );
+    sceIoRename( LOG_PATH, "ux0:data/area51/log.prev.txt" );
+    s_fd = sceIoOpen( LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666 );
+    s_ready = true;
 
     s_wake = sceKernelCreateSema( "vita_log_wake", 0, 0, 1, NULL );
     SceUID t = sceKernelCreateThread( "vita_log_writer", log_writer_thread, LOG_WRITER_PRIORITY, 0x4000, 0, 0, NULL );
@@ -154,7 +216,11 @@ void vita_log( vita_bound bound, const char* fmt, ... )
             break;
         }
         unlock( &s_lock );
-        vita_log_flush();                           // full: write it here (never while holding s_lock)
+        if( !write_out( false ) )                   // full: write it here (never while holding s_lock)
+        {
+            s_dropped++;                            // the card takes nothing: lose the line, never wait for it
+            return;
+        }
     }
     // Perf warnings wake the writer, so that a crash soon after still leaves them in the file.
     // Never write them here: the render thread waited 0.43 s for a slow card that way. Errors

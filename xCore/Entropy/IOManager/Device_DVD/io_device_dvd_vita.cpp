@@ -140,6 +140,35 @@ static const char* IconArchive( const char* pFilename )
 }
 
 //==============================================================================
+//  Waits before each new try, 4 s in all. The short ones are for a valid read that
+//  fails once and works the next moment (seen twice on 2026-12-26, both times a 64 KB
+//  piece of a sound stream whose data on the card was good). The long ones give the
+//  card time to come back after the console slept. The other reads wait meanwhile.
+
+static const s32 s_WaitMS[] = { 2, 20, 100, 300, 600, 1000, 1000, 1000 };
+static const s32 s_nWaits   = sizeof(s_WaitMS) / sizeof(s_WaitMS[0]);
+
+//==============================================================================
+//  A file that is not there is a normal answer (the engine asks for optional
+//  files), so only other errors are tried again.
+
+static SceUID OpenWithRetry( const char* pPath )
+{
+    for( s32 i = 0; ; i++ )
+    {
+        const SceUID fd = sceIoOpen( pPath, SCE_O_RDONLY, 0 );
+        if( (fd >= 0) || ((u32)fd == 0x80010002) || ((u32)fd == 0x80010014) )   // ENOENT, ENOTDIR
+            return fd;
+
+        vita_log( VB_INFO, "card open FAILED: %s, try %d of %d: returned 0x%08X",
+                  pPath, (int)i + 1, (int)s_nWaits + 1, (unsigned)fd );
+        if( i == s_nWaits )
+            return fd;
+        sceKernelDelayThread( s_WaitMS[i] * 1000 );
+    }
+}
+
+//==============================================================================
 //  The card's FAT filesystem ignores case, so the engine's upper-case archive
 //  names match whatever case the files were copied with.
 
@@ -150,7 +179,7 @@ xbool io_device_dvd::PhysicalOpen( const char* pFilename, io_device_file* pFile,
     CleanFilename( CleanFile, pFilename );
 
     const char* pIcons = IconArchive( pFilename );
-    SceUID fd = sceIoOpen( pIcons ? pIcons : CleanFile, SCE_O_RDONLY, 0 );
+    SceUID fd = OpenWithRetry( pIcons ? pIcons : CleanFile );
     if( fd < 0 )
         return FALSE;
 
@@ -160,34 +189,45 @@ xbool io_device_dvd::PhysicalOpen( const char* pFilename, io_device_file* pFile,
 }
 
 //==============================================================================
-//  A valid read can fail once and work the next moment: seen twice on 2026-12-26,
-//  both times a 64 KB piece of a sound stream whose data on the card was good. So
-//  try again, 0.4 s in all at the most: the other reads wait in the queue meanwhile.
+//  When the console sleeps, every open file stops working for good: after waking, reads
+//  return 0x80010013 (seen 2026-12-27: broken audio, then a black screen at the next
+//  level). So each new try opens the file again first. The old handle stays if that
+//  fails: PhysicalClose always has one to close.
+//  Only the dispatcher thread reads, and a file with a request is never closed, so
+//  nothing else uses pFile->Handle meanwhile.
 
-static xbool ReadWithRetry( SceUID fd, void* pBuffer, s32 Length, s32 Offset, const char* pName )
+static xbool ReadWithRetry( io_device_file* pFile, const char* pPath, void* pBuffer, s32 Length, s32 Offset )
 {
-    static const s32 s_WaitMS[] = { 2, 20, 100, 300 };      // before each new try
-    const s32        nWaits     = sizeof(s_WaitMS) / sizeof(s_WaitMS[0]);
-
     for( s32 i = 0; ; i++ )
     {
-        const s32 Read = sceIoPread( fd, pBuffer, Length, Offset );
+        const s32 Read = sceIoPread( (SceUID)(s32)pFile->Handle, pBuffer, Length, Offset );
         if( Read == Length )
         {
             if( i > 0 )
-                vita_log( VB_INFO, "card read: %s at %d worked on try %d", pName, (int)Offset, (int)i + 1 );
+                vita_log( VB_INFO, "card read: %s at %d worked on try %d", pPath, (int)Offset, (int)i + 1 );
             return TRUE;
         }
 
         // Read is an error code (negative), or fewer bytes than asked for.
         vita_log( VB_INFO, "card read FAILED: %s, %d bytes at %d, try %d of %d: returned 0x%08X",
-                  pName, (int)Length, (int)Offset, (int)i + 1, (int)nWaits + 1, (unsigned)Read );
-        if( i == nWaits )
+                  pPath, (int)Length, (int)Offset, (int)i + 1, (int)s_nWaits + 1, (unsigned)Read );
+        if( i == s_nWaits )
         {
             vita_log_flush();                               // a dev build stops at the caller's ASSERT
             return FALSE;
         }
         sceKernelDelayThread( s_WaitMS[i] * 1000 );
+
+        const SceUID fd = sceIoOpen( pPath, SCE_O_RDONLY, 0 );
+        if( fd >= 0 )
+        {
+            sceIoClose( (SceUID)(s32)pFile->Handle );
+            pFile->Handle = (void*)fd;
+        }
+        else
+        {
+            vita_log( VB_INFO, "card reopen FAILED: %s: returned 0x%08X", pPath, (unsigned)fd );
+        }
     }
 }
 
@@ -200,7 +240,11 @@ xbool io_device_dvd::PhysicalRead( io_device_file* pFile, void* pBuffer, s32 Len
     (void)AddressSpace;
     LogPhysRead( pFile, Length, Offset );
 
-    xbool Success = ReadWithRetry( (SceUID)(s32)pFile->Handle, pBuffer, Length, Offset, pFile->Filename );
+    char CleanFile[IO_DEVICE_FILENAME_LIMIT];
+    CleanFilename( CleanFile, pFile->Filename );
+    const char* pIcons = IconArchive( pFile->Filename );
+
+    xbool Success = ReadWithRetry( pFile, pIcons ? pIcons : CleanFile, pBuffer, Length, Offset );
     ReadCallback( Success );
     return Success;
 }
