@@ -160,6 +160,7 @@ add_executable(area51_game
   src/vita_work.cpp                 # pieces of game logic on the third core (FxWorker)
   src/vita_shader.cpp               # R1: Cg compiled on the console (libshacccg), cached on the card
   src/vita_input.cpp
+  src/vita_rumble.cpp               # an external controller's motors
   $<TARGET_OBJECTS:game_obj>
 )
 if(VITA_RELEASE)

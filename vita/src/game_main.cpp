@@ -10,6 +10,7 @@
 // Graphics and input start inside the game, from eng_Init.
 #include "vita_log.hpp"
 #include "vita_sys.hpp"
+#include "vita_rumble.hpp"
 
 #include "x_files.hpp"
 #include "x_threads.hpp"
@@ -36,6 +37,7 @@ extern "C" void __wrap_abort( void )
 
 extern "C" void __wrap_exit( int code )
 {
+    vita_rumble_stop();
     vita_log( VB_INFO, "exit(%d) called from %p", code, __builtin_return_address( 0 ) );
     vita_log_sync();
     __real_exit( code );
@@ -57,6 +59,7 @@ int main( int, char** )
     vita_log( VB_INFO, "game: global constructors done, starting AppMain" );
     vita_log_flush();
     x_StartMain( AppMain, 0, NULL );
+    vita_rumble_stop();
     x_Kill();
 
     vita_log( VB_INFO, "game: AppMain returned" );

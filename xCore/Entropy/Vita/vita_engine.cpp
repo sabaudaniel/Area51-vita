@@ -18,6 +18,7 @@
 #include "vita_work.hpp"
 #include "vita_log.hpp"
 #include "vita_sys.hpp"
+#include "vita_rumble.hpp"
 #include "vita_config_edit.hpp"
 #include <psp2/power.h>
 
@@ -1377,6 +1378,7 @@ void eng_PageFlip( void )
         if( s_AutoQuitSecs > 0 && vita_time_s() >= (double)s_AutoQuitSecs )
         {
             vita_queue_wait();
+            vita_rumble_stop();
             vita_log( VB_INFO, "autoquit: %d s reached on frame %d, exiting", (int)s_AutoQuitSecs, (int)s.iFrame );
             vita_log_sync();
             sceKernelExitProcess( 0 );
@@ -1414,6 +1416,7 @@ s32 eng_GetProductCode( void ) { return 0; }
 // closes the app; LiveArea is the dashboard.
 void eng_Reboot( reboot_reason ExitCode )
 {
+    vita_rumble_stop();
     vita_log( VB_INFO, "eng_Reboot(%d): exiting to LiveArea", (int)ExitCode );
     vita_log_flush();
     sceKernelExitProcess( 0 );

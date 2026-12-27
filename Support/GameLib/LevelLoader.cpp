@@ -716,6 +716,9 @@ void level_loader::UnloadLevel( xbool bFullUnload )
             input_EnableFeedback( false,i );
     }
     #endif
+    #if defined(TARGET_VITA)
+    input_EnableFeedback( FALSE, 0 );
+    #endif
 
     // The show must go on ....................................................
 

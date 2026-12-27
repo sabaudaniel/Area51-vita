@@ -11882,7 +11882,7 @@ static volatile xbool s_BackgroundRendererDone;
 //=========================================================================
 static void s_BackgroundRenderer( void )
 {
-    #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: rumble: the Vita has no vibration motor
+    #if defined(TARGET_XBOX) || defined(TARGET_VITA)
     extern void xbox_DisableRumble();
                 xbox_DisableRumble();
     #endif
@@ -11933,7 +11933,7 @@ static void s_BackgroundRenderer( void )
     }
     s_BackgroundRendererDone = TRUE;
 
-    #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: rumble: the Vita has no vibration motor
+    #if defined(TARGET_XBOX) || defined(TARGET_VITA)
     extern void xbox_EnableRumble();
                 xbox_EnableRumble();
     #endif
@@ -11942,7 +11942,7 @@ static void s_BackgroundRenderer( void )
 //=========================================================================
 void state_mgr::StartBackgroundRendering( void )
 {
-#if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: rumble: the Vita has no vibration motor
+#if defined(TARGET_XBOX) || defined(TARGET_VITA)
     // The rumble has to be turned off because it CANNOT
     // be called during another thread.
     for( s32 i=0;i<4;i++ )
@@ -12014,7 +12014,7 @@ void state_mgr::StopBackgroundRendering( void )
     DLIST.SetThreadID( x_GetMainThreadID() );
     DLIST.WaitForTasks();
 #endif
-#if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: rumble: the Vita has no vibration motor
+#if defined(TARGET_XBOX) || defined(TARGET_VITA)
     // The rumble has to be turned off because it CANNOT
     // be called during another thread.
     for( s32 i=0;i<4;i++ )
