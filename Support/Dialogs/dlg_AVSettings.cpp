@@ -612,8 +612,12 @@ void dlg_av_settings::OnUpdate ( ui_win* pWin, f32 DeltaTime )
 #if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: brightness slider (Vita layer implements xbox_*Brightness)
             m_pBrightnessText           ->SetFlag( ui_win::WF_VISIBLE, TRUE );
 
-#if defined(TARGET_VITA)   // TARGET_VITA: Port Settings, needs no login
-            if( TRUE )
+#if defined(TARGET_VITA)   // TARGET_VITA: Port Settings, needs no login. Main menu only: the pause menu has it under Profile Options
+            if( g_StateMgr.GetState() != SM_SETTINGS_MENU )
+            {
+                m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, TRUE  );    // navigation skips it, and it stays hidden
+            }
+            else
 #else
             if( g_MatchMgr.GetAuthStatus() == AUTH_STAT_CONNECTED )
 #endif
@@ -621,11 +625,13 @@ void dlg_av_settings::OnUpdate ( ui_win* pWin, f32 DeltaTime )
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, FALSE );
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_VISIBLE,  TRUE  );
             }
+#if !defined(TARGET_VITA)
             else
             {
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, TRUE  );
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_VISIBLE,  TRUE  );
             }
+#endif
 #endif
             m_pNavText                  ->SetFlag( ui_win::WF_VISIBLE, TRUE );
 
