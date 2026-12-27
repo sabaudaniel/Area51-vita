@@ -70,6 +70,10 @@ static float axis( uint8_t v, float dead )
 // height stays free: Square, the D-pad and the sticks are next to it, and thumbs brush the edge there.
 static const float CORNER_W_FRAC      = 0.30f;
 static const float CORNER_H_FRAC      = 0.35f;
+// A touch that starts within this much of the top edge, about 3 mm, counts for nothing until it lifts.
+// A Vita that was charging reported many short ones there, about 1 mm from the edge: they threw grenades.
+static const float TOP_EDGE_FRAC      = 0.05f;
+static const uint32_t TOUCH_IGNORED   = 1u << 31;      // the "button" of a finger that counts for nothing, no VPAD_ bit
 
 static bool report_present( const SceTouchData& d, int id )
 {
@@ -88,6 +92,7 @@ static uint32_t vita_front_corners( const SceTouchData* samples, int n, const pa
 {
     const int cw = (int)((fp.max_x - fp.min_x) * CORNER_W_FRAC);
     const int ch = (int)((fp.max_y - fp.min_y) * CORNER_H_FRAC);
+    const int edge = (int)((fp.max_y - fp.min_y) * TOP_EDGE_FRAC);
     uint32_t held = 0, now = 0;
     for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
         now |= state.front_bit[i];                      // no new reading: as before
@@ -122,17 +127,18 @@ static uint32_t vita_front_corners( const SceTouchData* samples, int n, const pa
             }
             const bool top  = r.y < fp.min_y + ch, bottom = r.y > fp.max_y - ch;
             const bool left = r.x < fp.min_x + cw, right  = r.x > fp.max_x - cw;
-            if( owner || slot < 0 || !(top || bottom) || !(left || right) )
+            const bool ignore = r.y < fp.min_y + edge;
+            if( owner || slot < 0 || (!ignore && (!(top || bottom) || !(left || right))) )
                 continue;
             state.front_id[slot]  = r.id;
-            state.front_bit[slot] = left ? (top ? VPAD_L2 : VPAD_L3) : (top ? VPAD_R2 : VPAD_R3);
+            state.front_bit[slot] = ignore ? TOUCH_IGNORED : left ? (top ? VPAD_L2 : VPAD_L3) : (top ? VPAD_R2 : VPAD_R3);
         }
         now = 0;
         for( int i = 0; i < SCE_TOUCH_MAX_REPORT; i++ )
             now |= state.front_bit[i];
         held |= now;
     }
-    return held | now;
+    return (held | now) & ~TOUCH_IGNORED;
 }
 
 static float stronger( float a, float b )
@@ -213,9 +219,8 @@ static uint32_t read_pads( vita_pad& pad, uint32_t& touch )
     const uint32_t  ANY = SCE_CTRL_CROSS | SCE_CTRL_CIRCLE | SCE_CTRL_SQUARE | SCE_CTRL_TRIANGLE | SCE_CTRL_UP | SCE_CTRL_DOWN |
                           SCE_CTRL_LEFT | SCE_CTRL_RIGHT | SCE_CTRL_START | SCE_CTRL_SELECT | SCE_CTRL_L1 | SCE_CTRL_R1;
     const uint32_t  EXTRA = SCE_CTRL_L2 | SCE_CTRL_R2 | SCE_CTRL_L3 | SCE_CTRL_R3;
-    // ds4vita turns the DualShock 4's touchpad into touches on the Vita's screen, so a brush of it threw a
-    // grenade. While that controller is in use, take out every touch that starts, until it ends. The Vita's
-    // own L or R brings the touch areas back (below).
+    // While a DualShock 4 is in use through ds4vita, take out every touch that starts, until it ends: a stray
+    // one threw a grenade. The Vita's own L or R brings the touch areas back (below).
     static uint32_t s_ignored;
     const uint32_t  new_touch = touch & ~s_prev_touch;
     const bool      travel    = ctrl.lt > 30 || ctrl.rt > 30;   // only the DualShock 4's triggers have it
