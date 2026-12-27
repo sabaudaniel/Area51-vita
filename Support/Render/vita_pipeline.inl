@@ -408,6 +408,12 @@ u32 shader_mgr::Link( vs::desc& VSFlags, ps::desc& PSFlags )
     {
         vs::desc SimplerVS = VSFlags;
         ps::desc SimplerPS = PSFlags;
+        if( VSFlags.oD0_PointLight && !vita_shader_GetVS( VSFlags.Mask ) )
+        {
+            // The light goes, not the wall: plain diffuse has no baked light either and drew it black.
+            SimplerVS.oD0_PointLight = false;
+            return Link( SimplerVS, SimplerPS );
+        }
         if( SimplerShader( SimplerVS, SimplerPS ) )
             return Link( SimplerVS, SimplerPS );
         ps::desc PS; PS.clear();

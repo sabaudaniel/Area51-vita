@@ -1238,6 +1238,19 @@ FindSetup:
         SceGxmFragmentProgram* pFP = !pVP ? NULL : pF ? PatchedFP( *pF, pVSProg, Blend ) : vita_gxm_clear_program();
         if( !pVP || !pFP )
         {
+            // A light on a wall takes other programs than the wall alone, which are there already.
+            // So the light goes first, per pixel and then per vertex: a skipped wall is a black hole.
+            if( bPoint )
+            {
+                Variant &= ~(PS_POINT_LIGHTS | PS_POINT_ONE);
+                goto FindSetup;
+            }
+            if( VS.oD0_PointLight )
+            {
+                VS.oD0_PointLight = false;
+                s_VSMask          = VS.Mask;
+                goto FindSetup;
+            }
             Drop( "program patching failed" );
             return;
         }
