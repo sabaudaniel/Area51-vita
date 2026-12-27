@@ -54,7 +54,6 @@ waits below involves the Greys, the Illuminati and a certain Moon landing.
 | Aim down sights | L | L2 |
 | Lean left / right | D-pad left / right | D-pad left / right |
 | Turn into a mutant and back, once unlocked | D-pad up | D-pad up |
-| Not used | D-pad down | D-pad down |
 | Grenade | Touch, top right | L1 |
 | Melee | Touch, bottom right | R1 |
 | Crouch | Touch, bottom left | R3 |
