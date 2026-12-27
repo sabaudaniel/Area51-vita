@@ -449,6 +449,7 @@ void memcard_hardware::ProcessWriteFile( void )
     }
     s32 r = sceIoWrite( f, m_pRequestedBuffer, m_nRequestedBytes );
     sceIoClose( f );
+    // Less written than asked for, without an error: taken as a full card.
     r = (r == m_nRequestedBytes) ? 0 : ((r < 0) ? r : VITA_ENOSPC);
     x_DebugMsg( "memcard: wrote '%s', %d bytes: 0x%08X\n", Path, m_nRequestedBytes, (u32)r );
     Finish( r );
@@ -521,7 +522,7 @@ void memcard_hardware::ProcessDeleteFile( void )
     char Path[PATH_BYTES];
     FilePath( m_pRequestedFileName, Path );
     s32 r = sceIoRemove( Path );
-    Finish( (r == VITA_ENOENT) ? 0 : r );
+    Finish( (r == VITA_ENOENT) ? 0 : r );     // already gone is as good as deleted
 }
 
 // Xbox: BREAK (never used by the game's flow). Done at once here.

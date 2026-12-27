@@ -22,12 +22,15 @@ def c_string(text):
             out.append('\\"')
         elif ch == '\n':
             out.append('\\n"\n    "')
+        # Dropped: the shader cache key is a hash of this text, so it must not depend on
+        # the line endings of the checkout.
         elif ch == '\r':
             continue
         elif ch == '\t':
             out.append('\\t')
         elif 32 <= o < 127:
             out.append(ch)
+        # Always three octal digits: \x would swallow a following digit or a-f.
         else:
             out.append('\\%03o' % (o & 0xFF))
     out.append('"')

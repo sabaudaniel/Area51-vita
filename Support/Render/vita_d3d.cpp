@@ -244,6 +244,8 @@ static program_info* GetInfo( const SceGxmProgram* pProgram )
     for( s32 i = 0; i < 4; i++ )
         I.AttrReg[i] = -1;
 
+    // The names are those vita_xsh_cg.cpp gives: in_vN is vertex input N, cN and c_mN are the
+    // constant registers N and -N, c_rel is the block of 96 that a0 indexes.
     const u32 n = sceGxmProgramGetParameterCount( pProgram );
     for( u32 i = 0; i < n; i++ )
     {
@@ -445,6 +447,7 @@ static SceGxmFragmentProgram* PatchedFP( program_info& F, const SceGxmProgram* p
         vita_log( VB_INFO, "d3d: patching a fragment program (blend key 0x%04X) failed (0x%08X)", Blend, (unsigned)r );
         p = NULL;
     }
+    // A failure is kept as NULL too, so that it is tried and logged once and not on every draw.
     s_FP[s_nFP].pFP      = F.pProgram;
     s_FP[s_nFP].pVP      = pVP;
     s_FP[s_nFP].Blend    = Blend;

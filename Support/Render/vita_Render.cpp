@@ -413,6 +413,7 @@ static void vita_MakeSkinCopy( const char* pResourceName, skin_geom::dlist_xbox&
     DList.hPushBuffer = NULL;
     if( DList.nVerts <= 0 || DList.nCommands <= 0 || !DList.pPushBuffer )
         return;
+    // The most a push buffer can hold: an index per 2 bytes, and each adds one triangle (3 indices).
     const s32 MaxStrip = (s32)DList.nPushSize / 2 + 8;
     const s32 MaxTris  = (s32)DList.nPushSize * 2 + 16;
     u16* pStrip = (u16*)x_malloc( MaxStrip * sizeof(u16) );
@@ -1646,6 +1647,7 @@ static void CalculateProjMatrix( matrix4& Matrix, view& View, const texture_proj
     Matrix(3,2)  =  1.0f + ZNear/(ZFar-ZNear);
     Matrix *= View.GetW2V();
 
+    // Clip space -1..1 to texture space 0..1. y is turned over: v counts downwards.
     Matrix.Scale    ( vector3( 0.5f, -0.5f, 1.0f ) );
     Matrix.Translate( vector3( 0.5f,  0.5f, 0.0f ) );
 }

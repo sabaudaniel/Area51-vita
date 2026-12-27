@@ -62,6 +62,7 @@ class Dfs:
         stem = os.path.splitext(path)[0]
         self.parts = ["%s.%03d" % (stem, i) for i in range(nsub)]
 
+    # A file can start in one part (.000, .001, ...) and go on in the next.
     def read(self, offset, length):
         out = bytearray()
         while length:

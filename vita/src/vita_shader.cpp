@@ -615,6 +615,7 @@ static int bg_thread( SceSize, void* )
             j->size    = size;
             j->ms      = (int)((sceKernelGetProcessTimeWide() - t0) / 1000);
             __sync_synchronize();
+            // Last, after the barrier: vita_shader_poll takes the rest once this is not 0.
             j->state   = ok ? 1 : 2;
         }
     }

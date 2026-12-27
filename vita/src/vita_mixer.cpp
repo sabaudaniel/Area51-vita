@@ -136,6 +136,8 @@ static void decode_block( const uint8_t* b, int16_t* out )
     int      s = header_sample( b );
     unsigned k = (b[2] > 88 ? 88 : b[2]) * 8;
     *out++ = (int16_t)s;
+    // A nibble: three bits for the size of the step, the top one for its direction. sign is 0 or -1,
+    // and (d ^ sign) - sign is d or -d without a branch. k is already x 8, as the tables want it.
     #define NIBBLE( n )                                         \
     {                                                           \
         const unsigned at = k + ((n) & 7);                      \
@@ -317,6 +319,8 @@ static bool mix_voice( voice_control& C, voice_state& S, int32_t* acc )
 {
     const int left  = get( C.left  ), right  = get( C.right  );
     const int left2 = STEREO ? get( C.left2 ) : 0, right2 = STEREO ? get( C.right2 ) : 0;
+    // The gains move to their targets over this mix: a jump would click. 8 more bits than the
+    // targets have, so that a small change still gives a step per sample.
     const int dl    = ((left   << 8) - S.left  ) / VITA_MIX_GRAIN;
     const int dr    = ((right  << 8) - S.right ) / VITA_MIX_GRAIN;
     const int dl2   = ((left2  << 8) - S.left2 ) / VITA_MIX_GRAIN;
@@ -614,6 +618,7 @@ static unsigned begin( voice_control& C, int rate, float left, float right, floa
     put( C.played, 0u );
     put( C.finished, (C.samples <= 0 || rate <= 0) ? 1 : 0 );
     put( C.play, C.play + 1 );
+    // Last: from here on the mixer thread reads all of the above.
     put( C.active, 1 );
     return C.play;
 }

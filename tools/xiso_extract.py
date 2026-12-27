@@ -22,6 +22,8 @@ def find_partition(f):
     for off in PARTITION_OFFSETS:
         f.seek(off + 32 * SECTOR)
         hdr = f.read(SECTOR)
+        # The volume descriptor has the magic at both ends of its sector: both, so that a chance match
+        # is not taken for a partition.
         if hdr[:20] == MAGIC and hdr[0x7EC:0x7EC + 20] == MAGIC:
             root_sector, root_size = struct.unpack_from("<II", hdr, 20)
             return off, root_sector, root_size
@@ -41,6 +43,7 @@ def walk_dir(f, base, sector, size, prefix):
     stack = [0]
     while stack:
         off = stack.pop()
+        # A damaged image could point back to an entry (endless loop) or outside the directory.
         if off in seen or off * 4 + 14 > len(data):
             continue
         seen.add(off)

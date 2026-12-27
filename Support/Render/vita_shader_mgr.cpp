@@ -64,6 +64,8 @@ struct filedesc
 
 #define COUNT(a) (s32)(sizeof(a) / sizeof(a[0]))
 
+// The fragments by the flag that asks for them: entry 0 is no flag, entry n is flag bit n - 1
+// (BitScan). A link takes at most one of each table.
 // vertex
 static const filedesc s_oPos_Name[] = { { NULL, NULL, 0 }, { "VS0000", "oPos_Rigid", 0 }, { "VS0001", "oPos_Skin", 0 } };
 static const filedesc s_oD0__Name[] = { { NULL, NULL, 0 }, { "VS0002", "oD0_DirectLight", 0 }, { "VS0003", "oD0_PointLight", 0 },

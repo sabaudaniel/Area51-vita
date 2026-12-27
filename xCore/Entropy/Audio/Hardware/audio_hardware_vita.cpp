@@ -309,6 +309,7 @@ static void vita_NoteStreamEnd( channel* pChannel )
     const hot_sample* pS = pChannel->Sample.pHotSample;
     if( (pChannel->Type != COLD_SAMPLE) || !pChannel->Hardware.IsStarted || (pChannel->Hardware.IsMixed == 2) || !pS || (pS->SampleRate <= 0) )
         return;
+    // Any thread may be here, without a lock: each takes a slot of its own. The last 32 are kept.
     stream_end& E = s_StreamEnds[ __atomic_fetch_add( &s_nStreamEnds, 1, __ATOMIC_RELAXED ) & 31 ];
     E.At     = (f32)( (f64)sceKernelGetProcessTimeWide() / 1000000.0 );
     E.Played = (f32)g_AudioHardware.GetSamplesPlayed( pChannel ) / (f32)pS->SampleRate;

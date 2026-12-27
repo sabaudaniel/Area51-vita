@@ -55,6 +55,7 @@ struct vita_limiter
             AtAllowed = (AtAllowed + 1) % (AHEAD + 1);
 
             Low += (Wanted - Low) * RISE;
+            // The rise only comes closer and closer: end it, so that bFree below can be true again.
             if( Low > Wanted * 0.9999f ) Low = Wanted;
             for( int i = 0; i <= AHEAD; i++ )
                 if( Allowed[i] < Low ) Low = Allowed[i];
@@ -69,6 +70,8 @@ struct vita_limiter
                 Sum += Lows[i];
                 bFree = bFree && (Lows[i] == Wanted);
             }
+            // Not the mean when nothing is held down: rounding could miss Wanted by a little, and a
+            // gain of exactly 1 passes the samples on unchanged.
             const float To = bFree ? Wanted : Sum / AHEAD;
 
             if( Now == 1.0f && To == 1.0f )

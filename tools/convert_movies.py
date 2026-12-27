@@ -14,6 +14,8 @@ import argparse, concurrent.futures, glob, os, struct, subprocess, sys
 
 SUFFIX = '_640x480_30.bik'
 
+# Bink header: "BIK" and a version letter, then 32-bit numbers; the second is the frame count,
+# the tenth the number of sound tracks.
 def bik_info(path):
     d = open(path, 'rb').read(44)
     if d[:3] != b'BIK': sys.exit('not a Bink file: ' + path)
@@ -24,9 +26,11 @@ def convert(a, src):
     name = os.path.basename(src)[:-len(SUFFIX)]
     frames, tracks = bik_info(src)
     dst = os.path.join(a.out, name + '.mp4')
+    # Gets its real name only after the check below: a stopped run leaves no half movie behind.
     tmp = dst + '.part'
     cmd = [a.ffmpeg, '-v', 'error', '-y', '-i', src, '-map', '0:v:0']
     if tracks:
+        # A movie with fewer tracks than languages: its last one.
         cmd += ['-map', '0:a:%d' % min(a.lang, tracks - 1), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2']
     cmd += ['-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-maxrate', '6M', '-bufsize', '6M',
             '-profile:v', 'main', '-level', '3.1', '-refs', '3', '-bf', '2', '-g', '30', '-pix_fmt', 'yuv420p',

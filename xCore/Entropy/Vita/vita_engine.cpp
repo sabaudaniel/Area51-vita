@@ -892,6 +892,7 @@ xbool vita_prof_PartEnter( const char* pName, xbool bRoot )
     if( i == 48 ) return FALSE;
     if( i == s_nParts ) s_Part[s_nParts++].pName = pName;
     const u32 Now = vita_prof_NowUS();
+    // Self time: the outer part gets its time up to here, and its clock goes on when this one leaves.
     if( s_PartDepth ) s_Part[ s_PartStack[s_PartDepth-1] ].US += Now - s_PartT0;
     s_PartStack[s_PartDepth++] = i;
     s_Part[i].N++;
@@ -1103,7 +1104,7 @@ static s32 SlowBuckets( prof_table& T, char* pOut )
             if( T.B[i].Frame == s_ProfFrame && T.B[i].CurUS >= 700 && (Best < 0 || T.B[i].CurUS > T.B[Best].CurUS) ) Best = i;
         if( Best < 0 ) break;
         Len += x_sprintf( pOut + Len, "%s%.24s %.1f", Len ? ", " : "", T.B[Best].pName, T.B[Best].CurUS / 1000.0f );
-        T.B[Best].CurUS = 0;
+        T.B[Best].CurUS = 0;     // listed: the next round finds the next biggest
     }
     return Len;
 }

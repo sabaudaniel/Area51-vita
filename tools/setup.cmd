@@ -6,6 +6,7 @@ if "%~1"=="" (
   pause
   exit /b 1
 )
+rem Try each name Python may have, and run it: that leaves out one that is missing or too old.
 set "PY="
 for %%P in ("py -3" "python" "python3") do if not defined PY (
   %%~P -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>nul && set "PY=%%~P"

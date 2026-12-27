@@ -622,6 +622,7 @@ static void full_surface_state( void )
     open_pending_scene();               // every quad drawn in this file starts here
     vita_gxm_state_epoch++;
     const float w = (float)s_surface_w, h = (float)s_surface_h;
+    // The height is negative: clip space counts y upwards, the surface's rows go down.
     sceGxmSetViewport( s_ctx, w * 0.5f, w * 0.5f, h * 0.5f, -h * 0.5f, 0.0f, 1.0f );
     sceGxmSetRegionClip( s_ctx, SCE_GXM_REGION_CLIP_OUTSIDE, 0, 0, s_surface_w - 1, s_surface_h - 1 );
     sceGxmSetCullMode( s_ctx, SCE_GXM_CULL_NONE );
@@ -809,8 +810,10 @@ void vita_gxm_scope_quad( const SceGxmTexture* mask, const SceGxmTexture* blur, 
 {
     if( !s_scope_vp || !blur )
         return;
+    // dst in surface pixels to clip space, y up. The other quads below do the same.
     const float d[4] = { dst[0] / s_surface_w * 2.0f - 1.0f, 1.0f - dst[1] / s_surface_h * 2.0f,
                          dst[2] / s_surface_w * 2.0f - 1.0f, 1.0f - dst[3] / s_surface_h * 2.0f };
+    // uPar.x = 0: the program ignores the mask, so the blur can stand in as its texture.
     const float par[4] = { mask ? 1.0f : 0.0f, scale, 0.0f, 0.0f };
     full_surface_state();
     // Mark what it draws (the outside of the lens) in the stencil.
@@ -1158,6 +1161,7 @@ void vita_gxm_scope_mask( bool outside_only )
     vita_queue_sync( "scope mask" );
     if( outside_only )
     {
+        // Where scope_quad left its 1. Write mask 0: the marks stay for the draws that follow.
         sceGxmSetFrontStencilRef( s_ctx, 0 );
         sceGxmSetFrontStencilFunc( s_ctx, SCE_GXM_STENCIL_FUNC_NOT_EQUAL, SCE_GXM_STENCIL_OP_KEEP, SCE_GXM_STENCIL_OP_KEEP,
                                    SCE_GXM_STENCIL_OP_KEEP, 0xFF, 0x00 );
@@ -1308,6 +1312,8 @@ static void add_frame_cost( const scene_tag& g, SceInt64 vertex_us, SceInt64 pix
         memset( &f, 0, sizeof(f) );
         f.frame = g.frame;
     }
+    // The pass (vita_gpu_frame). Targets go by the first letter of their name: "shadow" (the
+    // "scope blur" lands there too), "distortion", all others are small ones.
     const int k = g.kind == 2 ? 4 : g.kind == 1 ? 3 : g.what[0] == 's' ? 0 : g.what[0] == 'd' ? 2 : 1;
     f.pass_n[k]++;
     if( vertex_us > 0 && vertex_us < 1000000 ) f.vertex_us[k] += (uint32_t)vertex_us;
@@ -1327,6 +1333,7 @@ static void add_frame_cost( const scene_tag& g, SceInt64 vertex_us, SceInt64 pix
     // Frames with 3 screens or more of big sprites too: to compare SpriteLowRes in lighter smoke.
     if( (vita_gxm_every_frame || f.busy_us > 20000 || f.cover[VITA_COVER_BIG] >= 3000) && s_costly_in - s_costly_out < 8 )
     {
+        // One thread writes and one reads, so no lock: the frame first, then the count that shows it.
         s_costly[s_costly_in & 7] = f;
         __sync_synchronize();
         s_costly_in = s_costly_in + 1;

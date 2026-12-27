@@ -321,6 +321,7 @@ modifiers:
         if( !k )
             strcpy( o.swz, "xyzw" );
         else
+            // As in the Xbox assembler, a short swizzle repeats its last letter: .xy is .xyyy
             for( ; k < 4; k++ )
                 o.swz[k] = o.swz[k - 1];
     }
@@ -594,6 +595,7 @@ void ResultExpr( const program& p, const instr& in, char* buf, int size )
     else if( !strcmp( op, "max" ) ) snprintf( buf, size, "max(%s, %s)", a, b );
     else if( !strcmp( op, "rcp" ) ) snprintf( buf, size, "float4(1.0 / (%s).x)", a );
     else if( !strcmp( op, "rsq" ) ) snprintf( buf, size, "float4(rsqrt(abs((%s).x)))", a );
+    // Cg names the operands in another order: step( edge, x ) is x >= edge, lerp( from, to, amount )
     else if( !strcmp( op, "sge" ) ) snprintf( buf, size, "step(%s, %s)", b, a );
     else if( !strcmp( op, "slt" ) ) snprintf( buf, size, "(1.0 - step(%s, %s))", b, a );
     else if( !strcmp( op, "lrp" ) ) snprintf( buf, size, "lerp(%s, %s, %s)", c, b, a );
@@ -631,6 +633,9 @@ void CombinerResult( const instr& in, const char* expr, char* buf, int size )
         snprintf( buf, size, "clamp(%s, -1.0, 1.0)", expr );
 }
 
+// Paired instructions ("+") run at the same moment on the Xbox, so both read the registers as they
+// were before. Cg runs one line after the other: a group first computes all its results into
+// temporaries (kN) and then writes them to their registers.
 void WriteBody( writer& w, const program& p, const xsh_cg_options& opt )
 {
     int k = 0;      // temporaries for paired instructions

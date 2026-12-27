@@ -54,6 +54,7 @@ static s32          s_nChunks;
 static u32          s_PoolBytes;            // CDRAM taken from the kernel
 static u32          s_UsedBytes;            // in live blocks
 
+// The first free block that is big enough; what it has left over becomes a free block of its own.
 static pool_block* pool_Alloc( u32 Bytes )
 {
     Bytes = (Bytes + POOL_ALIGN - 1) & ~(POOL_ALIGN - 1);
@@ -105,6 +106,8 @@ static pool_block* pool_Alloc( u32 Bytes )
     return NULL;
 }
 
+// Joins the block with free neighbours, or the pool would fall apart into pieces too small for
+// a big texture.
 static void pool_Free( pool_block* b )
 {
     s_UsedBytes -= b->Bytes;
@@ -297,6 +300,7 @@ static s32 CreateTexture( const xbitmap& B )
         return 0;
     }
 
+    // A file may hold less than a level needs: the rest becomes 0, not what the memory held before.
     // Copy (or swizzle) each level into place.
     u32 Offset = 0;
     if( bDXT )
@@ -429,6 +433,7 @@ s32 vita_vram_CreateCube( const s32* pFaceID )
     if( pData )
     {
         for( s32 i = 0; i < 6; i++ )
+            // Only moves whole texels: the format's channel order does not matter, its 32 bits do.
             sceGxmTransferCopy( Edge, Edge, 0, 0, SCE_GXM_TRANSFER_COLORKEY_NONE,
                                 SCE_GXM_TRANSFER_FORMAT_U8U8U8U8_ABGR, SCE_GXM_TRANSFER_LINEAR,   s_Tex[pFaceID[i]].pData->pBase, 0, 0, Edge * 4,
                                 SCE_GXM_TRANSFER_FORMAT_U8U8U8U8_ABGR, SCE_GXM_TRANSFER_SWIZZLED, pData->pBase + i * FaceBytes,   0, 0, Edge * 4,

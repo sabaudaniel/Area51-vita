@@ -10,6 +10,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 B="$here/../build/vita"; release=ON
 if [ "${1:-}" = dev ]; then B="$here/../build/vita-dev"; release=OFF; fi
 cmake -S "$here" -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DVITA_RELEASE=$release >/dev/null
+# -k 0: go on after an error, so that one run shows them all
 cmake --build "$B" --target area51_game.vpk -- -k 0 > "$B/game_build.log" 2>&1
 status=$?
 grep -E "error:|Error " "$B/game_build.log" | grep -v "undefined reference" | head -20

@@ -73,6 +73,7 @@ static void* AllocData( void*, uint32_t Align, uint32_t Size )
 
 static void FreeData( void*, void* p ) { free( p ); }
 
+// Each kind of memory is handed out in units of its own size, so the block is rounded up to it.
 static void* AllocPicture( void*, uint32_t Align, uint32_t Size )
 {
     static const struct { SceKernelMemBlockType Type; u32 Unit; const char* pName; } Kind[2] =
@@ -170,6 +171,7 @@ static int SoundThread( SceSize, void* )
             sceKernelDelayThread( 2000 );
             continue;
         }
+        // A port is opened for one block size, rate and channel count: another format needs a new one.
         if( Port < 0 || C != Channels || N != Samples || (int)Info.details.audio.sampleRate != Rate )
         {
             if( Port >= 0 )
@@ -251,6 +253,7 @@ xbool movie_private::Start( void )
     m_CurrentFrame = 0;
 
     s_Player = sceAvPlayerInit( &Data );
+    // A failure may come back in place of the handle, as an error code: 0x806Axxxx.
     if( s_Player == 0 || ((u32)s_Player & 0xFFFF0000) == 0x806A0000 )
     {
         vita_log( VB_INFO, "movie: sceAvPlayerInit failed (0x%08X)", (unsigned)s_Player );
@@ -293,6 +296,7 @@ void movie_private::Stop( void )
     if( !s_Player )
         return;
     const SceInt64 T0 = sceKernelGetProcessTimeWide();
+    // The sound thread first: it reads from the player that is closed below.
     s_bStopSound = 1;
     if( s_SoundThread >= 0 )
     {
@@ -301,6 +305,7 @@ void movie_private::Stop( void )
         s_SoundThread = -1;
     }
     const u32 WaitUS = s_GpuWaitUS;
+    // Close frees the pictures, and the GPU may still read the last one.
     WaitForGpu();
     s_bPicture = FALSE;
     sceAvPlayerStop ( s_Player );

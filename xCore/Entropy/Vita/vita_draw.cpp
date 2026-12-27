@@ -851,6 +851,8 @@ xbool vita_RawJobsOn( void )
     return bOn;
 }
 
+// Checked by the compiler: an array of -1 does not build. flush_job is private to this file, so
+// callers carry it as plain words (vita_draw_deferred::State).
 typedef char flush_job_fits[ sizeof(flush_job) <= sizeof(((vita_draw_deferred*)0)->State) ? 1 : -1 ];
 
 xbool vita_draw_Defer( s32 nVerts, s32 nIndices, vita_draw_deferred& D )

@@ -37,6 +37,7 @@ def line(pts, t, close=False):
             best = min(best, math.hypot(x-ax-k*dx, y-ay-k*dy))
         return best - t/2
     return f
+# Inside: a line from the point to the right crosses the outline an odd number of times
 def poly(*p):
     def f(x, y):
         inside = False
@@ -45,6 +46,8 @@ def poly(*p):
         return -1 if inside else 1
     return f
 
+# Tests S x S points in every pixel. The colour is the mean of the points that hit a shape, the
+# alpha is their share: that makes the edges smooth.
 def render(layers, w, h):
     px = bytearray()
     for py in range(h):
@@ -71,6 +74,7 @@ RIM=lit((190,190,196),(34,34,38)); FACE=lit((92,92,98),(36,36,40)); EDGE=(14,14,
 disc=[(circ(16,16,15.8),EDGE),(circ(16,16,14.8),RIM),(circ(16,16,13.3),FACE)]
 stick=[(circ(16,16,15.8),EDGE),(circ(16,16,14.8),lit((120,120,126),(44,44,48))),(circ(16,16,12.6),lit((52,52,56),(84,84,90)))]
 plate=[(box(.4,2.6,31.6,29.4,4),EDGE),(box(1.4,3.6,30.6,28.4,3.2),RIM),(box(2.8,5,29.2,27,2.2),FACE)]
+# Letters and digits as strokes, in a square from 0 to 1 with y downwards
 G={'L':[[(0,0),(0,1),(1,1)]],'R':[[(0,1),(0,0),(.72,0),(1,.13),(1,.42),(.72,.55),(0,.55)],[(.5,.55),(1,1)]],
  '1':[[(.1,.2),(.5,0),(.5,1)],[(.05,1),(.95,1)]],'2':[[(0,.14),(.2,0),(.8,0),(1,.15),(1,.38),(0,1),(1,1)]],
  '3':[[(0,0),(.8,0),(1,.14),(1,.36),(.8,.48),(.35,.48)],[(.8,.48),(1,.62),(1,.86),(.8,1),(0,1)]]}
@@ -144,6 +148,8 @@ def main():
     files = []
     for name, layers in sorted(o.items()):
         rgba = render(layers, N, N)
+        # FMT_32_ARGB_8888 has blue in its lowest byte. The header is io_buffer in x_bitmap_io.cpp: data
+        # and palette bytes, width, height, stored width, flags (valid, owns its data), mips, format.
         bgra = b''.join(bytes((rgba[i+2], rgba[i+1], rgba[i], rgba[i+3])) for i in range(0, len(rgba), 4))
         files.append((name, '.XBMP', struct.pack('<8i', len(bgra), 0, N, N, N, 3, 0, 3) + bgra))
     write_dfs(HERE, files)

@@ -481,6 +481,8 @@ s32 shader_mgr::SetPointLights( const lights* pLights, const matrix4& L2W )
         {
             lights::point& Light = pLights->pPoint[i];
             {
+                // Into the geometry's own space, where the programs light it. W is the light's radius:
+                // it must be 1 while the position is transformed, and goes along unchanged.
                 f32 R = Light.Pos.GetW();
                 Light.Pos.GetW() = 1.0f;
                 Const[i*2+0] = Mtx.Transform( Light.Pos );
@@ -874,15 +876,17 @@ static f32 vita_AvgAlpha( const xbitmap& B )
             const u32 c0 = p[0] | (p[1] << 8), c1 = p[2] | (p[3] << 8);
             const u32 Idx = p[4] | (p[5] << 8) | (p[6] << 16) | ((u32)p[7] << 24);
             for( s32 i = 0; i < 16; i++, n++ )
+                // DXT1 has one transparent colour: index 3 of a block with c0 <= c1
                 Sum += ((c0 <= c1) && (((Idx >> (i * 2)) & 3) == 3)) ? 0 : 255;
         }
     else if( (F == xbitmap::FMT_DXT2) || (F == xbitmap::FMT_DXT3) )
         for( s32 b = 0; b < nBlocks; b++, p += 16 )
             for( s32 i = 0; i < 16; i++, n++ )
-                Sum += ((p[i >> 1] >> ((i & 1) * 4)) & 15) * 17;
+                Sum += ((p[i >> 1] >> ((i & 1) * 4)) & 15) * 17;     // 4 bits per texel, x 17: 15 is 255
     else if( (F == xbitmap::FMT_DXT4) || (F == xbitmap::FMT_DXT5) )
         for( s32 b = 0; b < nBlocks; b++, p += 16 )
         {
+            // Two end values, then a 3 bit index per texel: the ends or a step between them
             const s32 a0 = p[0], a1 = p[1];
             u64 Bits = 0;
             for( s32 k = 0; k < 6; k++ ) Bits |= (u64)p[2 + k] << (8 * k);

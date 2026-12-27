@@ -45,6 +45,7 @@ def main():
     for need in ('BOOT.DFS', 'COMMON.DFS', 'PRELOAD.DFS', 'STRINGS.DFS', 'AUDIO', 'LEVELS'):
         if not os.path.exists(os.path.join(game, need)):
             sys.exit('%s is missing: is this the Xbox (USA) disc of Area 51?' % need)
+    # Out of "data", which the user copies to the Vita: it cannot play the Bink originals.
     if os.path.isdir(os.path.join(game, 'MOVIES')) and not os.path.exists(movies):
         shutil.move(os.path.join(game, 'MOVIES'), movies)
 
