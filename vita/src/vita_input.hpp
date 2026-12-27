@@ -1,9 +1,9 @@
 // vita_input.hpp -- Vita buttons, sticks and touch, as the engine's PS2 pad.
 //
-// Control scheme (vita/README.md): rear touch left/right half = L2/R2,
-// front touch bottom-left/bottom-right corner = L3/R3. Everything else maps to
-// the PS2 button of the same name. An external controller has all of them as
-// real buttons, which work next to the touch areas.
+// Front touch corners: top-left/top-right = L2/R2, bottom-left/bottom-right = L3/R3.
+// The rear panel's left/right half is L2/R2 as well. Everything else maps to the PS2
+// button of the same name. An external controller has all of them as real buttons,
+// which work next to the touch areas.
 #pragma once
 #include <stdint.h>
 

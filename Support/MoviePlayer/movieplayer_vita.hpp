@@ -2,7 +2,7 @@
 //  movieplayer_vita.hpp -- Vita movie player (same interface as the Bink one).
 //
 //  Plays ux0:data/area51/movies/<Name>.mp4: the disc's Bink movies converted to
-//  H.264 + AAC on the PC (vita/scripts/convert_movies.py), decoded by the
+//  H.264 + AAC on the PC (tools/convert_movies.py), decoded by the
 //  hardware through sceAvPlayer. Without the file Open() fails and the game
 //  goes on as without movies.
 //==============================================================================
