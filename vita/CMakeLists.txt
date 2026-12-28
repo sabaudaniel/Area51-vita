@@ -135,6 +135,27 @@ add_custom_command(OUTPUT ${XSH_FRAGMENTS_INC}
 
 add_library(game_obj OBJECT ${GAME_SOURCES} ${XSH_FRAGMENTS_INC})
 target_compile_definitions(game_obj PRIVATE ${ENGINE_DEFINES})
+
+option(VITA_FRENCH "Use French game resources and Vita menu labels" OFF)
+if(VITA_FRENCH)
+  set(FR_INC ${CMAKE_CURRENT_BINARY_DIR}/gen/french_strings.inc)
+  set(FR_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/scripts/embed_french.py)
+  set(FR_TEXT ${CMAKE_CURRENT_SOURCE_DIR}/french.json)
+  add_custom_command(OUTPUT ${FR_INC}
+    COMMAND python3 ${FR_SCRIPT} ${FR_TEXT} ${FR_INC}
+    DEPENDS ${FR_SCRIPT} ${FR_TEXT}
+    VERBATIM)
+  target_sources(game_obj PRIVATE ${FR_INC})
+  set_property(SOURCE
+    ${ROOT}/Apps/GameApp/main.cpp
+    ${ROOT}/Support/StringMgr/StringMgr.cpp
+    ${ROOT}/Support/Dialogs/dlg_AVSettings.cpp
+    ${ROOT}/Support/Dialogs/dlg_ProfileOptions.cpp
+    ${ROOT}/Support/Dialogs/dlg_PauseMain.cpp
+    ${ROOT}/Support/Dialogs/dlg_PortSettings.cpp
+    APPEND PROPERTY COMPILE_DEFINITIONS VITA_FRENCH)
+endif()
+
 target_include_directories(game_obj SYSTEM PRIVATE
   ${ENGINE_INCLUDES}
   ${ROOT}/Support ${ROOT}/xCore/Auxiliary ${ROOT}/xCore/Entropy/Audio

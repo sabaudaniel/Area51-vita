@@ -67,11 +67,19 @@ static void ApplyDeadRight( s32 Value ) { vita_input_controller_deadzone( 1, Val
 static const port_setting s_Settings[] =
 {
     // Label                    config.ini   Default  Apply           Choices
+#ifdef VITA_FRENCH
+    { "Limite IPS",  "FPSCap",    60,      ApplyFPSCap,    { { "30",     30 }, { "60",   60 } } },
+    { "Appui pour viser",        "AimHold",   0,       ApplyAimHold,   { { "Bref", 0  }, { "Long", 1  } } },   // the sniper rifle always toggles
+    { "Commandes modernes",    "RemasteredControls", 1, ApplyControls },                                      // off: the original buttons (GamePad.cpp)
+    { "Zone morte gauche",    "ControllerDeadzoneLeft",  5,  ApplyDeadLeft,  {}, 30 },                      // a controller's, not the Vita's own sticks (vita_input.cpp)
+    { "Zone morte droite",   "ControllerDeadzoneRight", 5,  ApplyDeadRight, {}, 30 },
+#else
     { "Frames Per Second Cap",  "FPSCap",    60,      ApplyFPSCap,    { { "30",     30 }, { "60",   60 } } },
     { "Aim Down Sights",        "AimHold",   0,       ApplyAimHold,   { { "Toggle", 0  }, { "Hold", 1  } } },   // the sniper rifle always toggles
     { "Remastered Controls",    "RemasteredControls", 1, ApplyControls },                                      // off: the original buttons (GamePad.cpp)
     { "Left Stick Deadzone",    "ControllerDeadzoneLeft",  5,  ApplyDeadLeft,  {}, 30 },                      // a controller's, not the Vita's own sticks (vita_input.cpp)
     { "Right Stick Deadzone",   "ControllerDeadzoneRight", 5,  ApplyDeadRight, {}, 30 },
+#endif
 };
 
 enum { PORT_ROWS = sizeof(s_Settings) / sizeof(s_Settings[0]) };
@@ -203,7 +211,11 @@ xbool dlg_port_settings::Create( s32                       UserID,
     // Not dlg_headset::Create: that one looks for the headset's controls
     const xbool Success = ui_dialog::Create( UserID, pManager, pDialogTem, Position, pParent, Flags );
 
+#ifdef VITA_FRENCH
+    SetLabel( xwstring( "OPTIONS VITA" ) );
+#else
     SetLabel( xwstring( "PORT SETTINGS" ) );
+#endif
 
     for( s32 i = 0; i < PORT_ROWS; i++ )
     {

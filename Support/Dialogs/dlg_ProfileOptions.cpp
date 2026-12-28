@@ -211,7 +211,11 @@ xbool dlg_profile_options::Create( s32                        UserID,
     m_pButtonControls       = (ui_button*)  FindChildByID( IDC_PROFILE_OPTIONS_CONTROLS     );
 #ifdef SHOW_PORT_SETTINGS
     m_pButtonPort           = (ui_button*)  FindChildByID( IDC_PROFILE_OPTIONS_PORT         );
+#ifdef VITA_FRENCH
+    m_pButtonPort           ->SetLabel( xwstring( "Options Vita" ) );     // not in the game's string table
+#else
     m_pButtonPort           ->SetLabel( xwstring( "Port Settings" ) );     // not in the game's string table
+#endif
 #else
     m_pButtonPort           = NULL;     // FindChildByID() asserts on a missing control
 #endif

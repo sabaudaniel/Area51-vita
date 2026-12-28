@@ -173,7 +173,11 @@ xbool dlg_av_settings::Create( s32                        UserID,
 #endif
     m_pHeadsetTest              = (ui_button*)  FindChildByID( IDC_AV_HEADSET_TEST         );
 #if defined(TARGET_VITA)   // TARGET_VITA: opens dlg_PortSettings; no voice headset
+#ifdef VITA_FRENCH
+    m_pHeadsetTest              ->SetLabel( xwstring( "Options Vita" ) );
+#else
     m_pHeadsetTest              ->SetLabel( xwstring( "Port Settings" ) );
+#endif
 #endif
     m_pButtonAccept             = (ui_button*)  FindChildByID( IDC_AV_BUTTON_ACCEPT        );
 
