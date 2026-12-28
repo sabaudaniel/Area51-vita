@@ -196,6 +196,8 @@ Playtesters are very welcome. If something goes wrong, please open an [issue](..
 - `ux0:data/area51/log.txt`, copied **before** you start the game again
 - after a crash, the newest `psp2core` file from `ux0:data/`
 
+Want to contribute? Please work from the [`dev` branch](https://github.com/sabaudaniel/Area51-vita/tree/dev) and open your pull request against it.
+
 ## Credits
 
 - **Midway Studios Austin**, formerly Inevitable Entertainment, for *Area 51* and the Entropy engine, and
