@@ -209,12 +209,12 @@ Playtesters are very welcome. If something goes wrong, please open an [issue](..
 - [Vita Development Wiki](https://wiki.henkaku.xyz),
   [Rodrigo Copetti](https://www.copetti.org/writings/consoles/playstation-vita/) and
   [Redump](http://redump.org), for documentation and disc checksums.
-- **Ariel** from the Vita Nuova Discord, for the LiveArea artwork.
+- **Ariel** from the **Vita Nuova** Discord, for the LiveArea artwork.
 
 ### AI assistance
 
-This port was made with the help of Anthropic's Claude. AI-written code was directed, configured and tested
-by the developer. Features were play-tested on a real Vita, using the engine's full logging and debugging
+This port was made with the help of Anthropic's Claude. AI-written code was manually directed, configured and tested
+by the developer feature by feature. All features were play-tested on a real Vita, using the engine's full logging and debugging
 tools.
 
 ## License and distribution
