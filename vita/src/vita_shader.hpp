@@ -2,7 +2,7 @@
 //
 // The compiler is the console's own libshacccg.suprx (SceShaccCg, from the PSM
 // runtime), loaded at run time; nothing compiled with Sony's SDK compiler is in
-// the repo. Interface: psp2/shacccg.h.
+// the repo (vita/docs/RENDERER_PLAN.md, Shaders). Interface: psp2/shacccg.h.
 //
 // A program is compiled the first time its source is seen and kept in one pack
 // file, ux0:data/area51/shadercache/pack.bin, read whole on the next launch.

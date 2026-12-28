@@ -1,8 +1,8 @@
 // vita_gxm.hpp -- sceGxm bring-up and the display queue.
 //
 // Initialize GXM, allocate the display buffers, present frames with a locked
-// frame cap. Also the GPU path: context, render target, shader patcher and the
-// per-frame scene with a clear.
+// frame cap. The GPU path (context, render target, shader patcher, per-frame
+// scene with a clear) is renderer stage R1 (vita/docs/RENDERER_PLAN.md).
 #pragma once
 #include <stdint.h>
 

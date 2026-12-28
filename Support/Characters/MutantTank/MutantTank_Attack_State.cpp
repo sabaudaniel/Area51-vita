@@ -784,6 +784,14 @@ s32 mutanttank_attack_state::ChooseNextPhase()
         ( Stage.m_JumpToGrate != -1 ) &&
         ( !m_GrateJumped );
 
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+    // The test level has Theta without his arena's markers: no jump to one that is not there.
+    if( !g_ObjMgr.GetObjectByGuid( Tank.GetPerchGuid() ) || !g_ObjMgr.GetObjectByGuid( Tank.GetPerchHoppoint() ) )
+        bCanPerchJump = FALSE;
+    if( !g_ObjMgr.GetObjectByGuid( Tank.GetGrateGuid() ) || !g_ObjMgr.GetObjectByGuid( Tank.GetGrateHoppoint() ) )
+        bCanGrateJump = FALSE;
+#endif
+
     // Can theta jump to a canister?
     s32 iDestCanister = Tank.GetClosestCanister( Tank.GetPosition(), 0.0f, x_sqr( 50*100.0f ) );
     xbool bCanCanister = ( m_CurrentPhase == PHASE_MUTANTTANK_ATTACK_CHASE ) &&

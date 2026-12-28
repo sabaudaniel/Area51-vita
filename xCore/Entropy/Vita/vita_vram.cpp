@@ -7,7 +7,7 @@
 //  (GetPixelColor) still work.
 //
 //  Texture memory is CDRAM, taken from the kernel in 8 MiB chunks and split by
-//  a first-fit allocator. The Xbox data is linear:
+//  a first-fit allocator. The Xbox data is linear (vita/docs/RENDERER_PLAN.md):
 //    - DXT1/3/5 must be swizzled for GXM. The GPU's transfer unit does it
 //      (sceGxmTransferCopy, linear to swizzled, one 4x4 block per RAW64/RAW128
 //      element), from a GPU-mapped staging buffer, as vitaGL does.

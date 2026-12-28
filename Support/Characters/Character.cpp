@@ -4834,6 +4834,17 @@ void character::ChangeGoal( void )
                 {
                     horizontalScale = toTarget.Length()/horizAnimDist;
                 }
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+                // SetDeltaPosScale stops a dev build beyond +-20: a leap at a player who is higher or lower than
+                // the animation's own small rise gets there. A release has no such check and is left as it was.
+                if( (x_abs( horizontalScale ) > 20.0f) || (x_abs( verticalScale ) > 20.0f) )
+                {
+                    x_DebugMsg( "leap stretched: across %.1f, up %.1f (target %.0f up, animation %.1f), kept to 20\n",
+                                horizontalScale, verticalScale, verticalScale * vertAnimDist, vertAnimDist );
+                    horizontalScale = MINMAX( -20.0f, horizontalScale, 20.0f );
+                    verticalScale   = MINMAX( -20.0f, verticalScale,   20.0f );
+                }
+#endif
                 GetLocoPointer()->SetDeltaPosScale( vector3(horizontalScale,verticalScale,horizontalScale) );
             }
         }

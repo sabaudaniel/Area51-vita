@@ -2,7 +2,7 @@
 #pragma once
 #include <stddef.h>
 
-// Memory targets: 256 MiB main (the standard budget), 112 MiB CDRAM.
+// Memory targets (vita/docs/HARDWARE.md): 256 MiB main (the standard budget), 112 MiB CDRAM.
 #define VITA_MAIN_BUDGET_MIB    256
 #define VITA_CDRAM_TARGET_MIB   112
 

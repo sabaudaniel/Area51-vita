@@ -3,8 +3,8 @@
 //
 //  The main loop on the GPU. eng_Init starts the display (vita/src/vita_gxm.cpp)
 //  and input; eng_PageFlip ends the frame's GPU scene and begins the next with a
-//  clear. draw_* and textures are in vita_draw.cpp and vita_vram.cpp, the game's 3D
-//  renderer in Support/Render (vita_Render.cpp).
+//  clear. R2: draw_* and textures (vita_draw.cpp, vita_vram.cpp); the game's 3D
+//  renderer arrives in R3-R7 (vita/docs/RENDERER_PLAN.md).
 //
 //  Screen space: the game sees the Xbox's 640x480 with g_b480P set, the
 //  Xbox "480p widescreen" mode (16:9 projection on a 640x480 frame, main.cpp).
@@ -306,6 +306,15 @@ s32 vita_config_Int( const char* pKey, s32 Default );   // main.cpp dev options
 #define CONFIG_PATH "ux0:data/area51/config.ini"
 #define CONFIG_TEMP "ux0:data/area51/config.tmp"
 #define CONFIG_MAX  4096                // the whole file, terminator included
+
+#ifndef CONFIG_RETAIL
+// Level Select offers the test level only when its files are on the card (see main.cpp).
+xbool vita_test_level_IsPresent( void )
+{
+    SceIoStat St;
+    return sceIoGetstat( "ux0:data/area51/game/LEVELS/CAMPAIGN/TESTLVL/LEVEL.DFS", &St ) >= 0;
+}
+#endif
 
 static SceUID s_ConfigLock = -1;        // a reader must not meet the moment the file is replaced (eng_Init makes it)
 

@@ -1,4 +1,4 @@
-// vita_sys.cpp -- see vita_sys.hpp.
+// vita_sys.cpp -- see vita_sys.hpp. Sources for every number: vita/docs/HARDWARE.md.
 #include "vita_sys.hpp"
 #include "vita_log.hpp"
 

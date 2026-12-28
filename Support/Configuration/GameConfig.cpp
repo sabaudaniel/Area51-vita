@@ -603,9 +603,19 @@ s32 game_config::GetFlags ( void )
 
 //==============================================================================
 
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+xbool g_VitaTestLevel = FALSE;      // TARGET_VITA: test level chosen in Level Select (vita_test_level_Set, main.cpp)
+#endif
+
 const char* game_config::GetLevelPath( void )
 {
     const map_entry* pEntry;
+
+    #if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+    // The test level runs in the map entry of the level it is made from (The Last Stand)
+    if( g_VitaTestLevel && (m_Config.Level == 1050) )
+        return "CAMPAIGN\\TESTLVL";
+    #endif
 
     pEntry = g_MapList.Find( m_Config.Level );
     ASSERT( pEntry );

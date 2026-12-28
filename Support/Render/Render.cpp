@@ -219,7 +219,13 @@ static const s32 kMaxRegisteredInstances = 12800;
 #else
 static const s32 kMaxRegisteredInstances = 10000;
 #endif
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+// The test level shows more different models at once than any real level. The sort key's MatIndex
+// has 10 bits and 0x3ff means "none", so 1023 is the most there can be.
+static const s32 kMaxRegisteredMaterials = 1000;
+#else
 static const s32 kMaxRegisteredMaterials = 640; // NOTE: Don't go over what the sort key can handle!
+#endif
 static const s32 kMaxTexAnims            = 2048;
 static const s32 kMaxTexAnimInstances    = 1024;
 static const s32 kMaxRegisteredTexAnims  = 1024;

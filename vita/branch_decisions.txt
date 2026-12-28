@@ -1,0 +1,418 @@
+# Vita branch decisions (applied by tools/branch_apply.py, checked by tools/branch_audit.py)
+#
+#   <path>          <mode>  <reason>     default for every undecided chain in that file
+#   <path>:<line>   <mode>  <reason>     one chain, by the line of its #if (line numbers
+#                                        from before the apply run that uses them)
+# mode: xbox | ps2 | none | keep   (see tools/branch_apply.py)
+#
+# Rules of thumb (vita/docs/RENDERER_PLAN.md, project decisions):
+#   data, logic, rendering        -> xbox  (the Vita runs the Xbox data)
+#   input, button prompts         -> ps2   (the Vita reports itself as the PS2 pad)
+#   Xbox SDK headers, pragmas,
+#   Xbox Live, Xbox-only services -> none / keep, with the Vita's own code where needed
+# Lines are consumed once applied: the rewritten #if mentions TARGET_VITA and the
+# audit counts it as decided. Keep the file as the record of why.
+
+# ---- x_files (engine base library) ------------------------------------------
+xCore/x_files/x_bitmap.hpp                    keep  Xbox texel pre-registration API; the Vita loads texels into RAM
+xCore/x_files/x_debug.hpp:44                  keep  debug output stays on in non-retail builds (routed to the log)
+xCore/x_files/x_debug.hpp:110                 keep  x86 int 3; the Vita has its own BREAK
+xCore/x_files/x_debug.hpp:217                 keep  MSVC warning pragma
+xCore/x_files/x_debug.hpp:512                 keep  generic x_throw
+xCore/x_files/x_math.hpp:342                  keep  x86 asm sincos; generic version
+xCore/x_files/x_math.hpp                      keep  f128 alias member only; Vita layout measured identical (16/16, matrix4 64/16)
+xCore/x_files/x_plus.hpp                      xbox  (corrected by the compile sweep) game code calls strcmp etc. directly
+xCore/x_files/x_target.hpp:43                 keep  Xbox target block; the Vita has its own
+xCore/x_files/x_target.hpp:279                keep  PC_ALIGNMENT unused on Vita: all 5 uses also carry PS2_ALIGNMENT (audited)
+xCore/x_files/x_threads.hpp                   keep  Vita thread priorities map in x_threads_vita.cpp
+xCore/x_files/x_types.hpp                     keep  Xbox MSVC types; the Vita has its own typedef block
+xCore/x_files/Implementation/x_bitmap.cpp     keep  Xbox swizzle and texel pre-registration; Vita textures are linear in RAM
+xCore/x_files/Implementation/x_bitmap_dxtc.cpp keep not built on the Vita (needs DXTLibrary)
+xCore/x_files/Implementation/x_bitmap_io.cpp  keep  generic load reads Xbox XBMP correctly (mip table is inside DataSize, checked on PRELOAD)
+xCore/x_files/Implementation/x_debug.cpp      keep  Xbox SDK headers and OutputDebugString; Vita output goes to the log
+xCore/x_files/Implementation/x_files.cpp      keep  MSVC init-order pragma; the Vita calls x_Init from main
+xCore/x_files/Implementation/x_locale.cpp     keep  TODO(vita): read the system language and region (sceAppUtil); English until then
+xCore/x_files/Implementation/x_log.cpp        xbox  (corrected on device: pre-main crash) logging starts disabled as on Xbox
+xCore/x_files/Implementation/x_malloc.cpp     keep  MSVC warning pragma
+xCore/x_files/Implementation/x_math.cpp       keep  XGMath matrix inverse; generic version
+xCore/x_files/Implementation/x_math_basic.cpp keep  generic sine/cosine (the Xbox and PC use the C library)
+xCore/x_files/Implementation/x_math_inline.hpp keep the Vita has its own single-precision block
+xCore/x_files/Implementation/x_math_m4_inline.hpp keep Xbox SDK headers
+xCore/x_files/Implementation/x_memory.cpp     keep  Xbox SDK and its out-of-memory screen; the Vita has its own heap block
+xCore/x_files/Implementation/x_stdio.cpp      keep  Xbox file hooks; the Vita reads files through the IO manager
+xCore/x_files/Implementation/x_threads.cpp    keep  Xbox SDK header
+xCore/x_files/Implementation/x_threads_private.hpp keep the Vita has its own thread fields
+xCore/x_files/Implementation/x_time.cpp       keep  Windows/Xbox timer; the Vita has its own
+xCore/x_files/Implementation/x_tool.cpp       keep  Xbox NETFS logging note
+xCore/x_files/Implementation/x_tool_private.hpp keep the Vita has its own pipe handle type
+
+# ---- Entropy IO manager -------------------------------------------------------
+xCore/Entropy/IOManager/io_device.cpp         keep  TODO(vita): checksum mismatch should raise the card-error screen (error-handling task)
+xCore/Entropy/IOManager/io_dfs.cpp            keep  TODO(vita): DFS header checksum check, with the card-error screen (error-handling task)
+xCore/Entropy/IOManager/io_filesystem.cpp:10  keep  Xbox private header
+xCore/Entropy/IOManager/io_mgr.cpp            keep  Xbox NETFS logging header
+xCore/Entropy/IOManager/io_mgr.hpp            keep  Xbox-only IO setup
+xCore/Entropy/IOManager/Device_DVD/io_device_cache.hpp keep not built on the Vita (PS2/Xbox hard-disk cache)
+
+# ---- x_files: compiler-specific chains (_MSC_VER, _WIN32), found once the audit knew the compiler macros
+xCore/x_files/x_types.hpp:145                 keep  MSVC __int64 typedefs; the Vita block uses long long
+xCore/x_files/Implementation/x_bitmap.cpp:36  keep  MSVC-only D3D/XGraphics headers (texture tools)
+xCore/x_files/Implementation/x_bitmap.cpp:357 keep  XGraphics swizzle (MSVC tools); Vita textures stay linear
+xCore/x_files/Implementation/x_bitmap_dxtc.cpp keep not built on the Vita (needs DXTLibrary)
+xCore/x_files/Implementation/x_bitstream.cpp  keep  generic mask: GCC widens 0xFFFFFFFFFFUL to 64 bits, same 40-bit mask as MSVC
+xCore/x_files/Implementation/x_math.cpp:582   keep  generic matrix multiply (Xbox uses XGMath; same result)
+xCore/x_files/Implementation/x_math_m4_inline.hpp keep generic identity/transpose/multiply (Xbox uses XGMath; same result)
+xCore/x_files/Implementation/x_stdio.cpp      keep  MSVC warning workaround only
+xCore/Entropy/IOManager/io_filesystem.cpp:19   keep  passthrough off, as on the retail Xbox: files come only from DFS archives (no wasted card lookups)
+xCore/Entropy/IOManager/io_filesystem.cpp:1192 keep  passthrough only
+xCore/Entropy/IOManager/io_filesystem.cpp:1242 keep  passthrough only
+xCore/Entropy/IOManager/device_net/io_device_net.cpp keep not built on the Vita (dev-kit network file system)
+
+# ---- Input and button prompts: the Vita is the engine's PS2 pad (project decision) ----
+Support/UI/ui_manager.hpp          ps2   PS2 pad mapping, PS2 button icons (from the PS2 disc), no Xbox Live notifications
+Support/InputMgr/GamePad.cpp       ps2   PS2 pad mappings
+Support/InputMgr/GamePad.hpp       xbox  (corrected on device: count mismatch overran ui_manager::user) 4 local players, as on Xbox
+Support/InputMgr/InputMgr.cpp      ps2   PS2 gadget set; pad polled once per frame
+xCore/Entropy/e_Input.hpp          ps2   controller 0 by default (one pad)
+
+# ---- Front end (StateMgr): Xbox storage flow + PS2 autosave notice, no Xbox Live (user decision 2026-12-20)
+Support/StateMgr/StateMgr.cpp          xbox  Xbox front end: single built-in storage, no memory-card screens
+Support/StateMgr/StateMgr.hpp          xbox  Xbox front end: single built-in storage, no memory-card screens
+Support/StateMgr/GlobalSettings.cpp    xbox  brightness setting (Vita platform layer provides xbox_*Brightness)
+Support/StateMgr/GlobalSettings.hpp    xbox  brightness setting
+Support/StateMgr/PlayerProfile.cpp     xbox  age verified flag as on Xbox
+Support/StateMgr/StateMgr.hpp:53       ps2   boot: controller check, then the PS2 autosave notice
+Support/StateMgr/StateMgr.hpp:552      ps2   boot: controller check and autosave notice functions
+Support/StateMgr/StateMgr.cpp:539      ps2   boot: controller check and autosave notice states
+Support/StateMgr/StateMgr.cpp:1328     ps2   boot: controller check and autosave notice states
+Support/StateMgr/StateMgr.cpp:1567     ps2   boot: controller check and autosave notice states
+Support/StateMgr/StateMgr.cpp:2383     ps2   boot: intro -> controller check -> autosave notice -> storage check
+Support/StateMgr/StateMgr.cpp:2400     ps2   boot: controller check and autosave notice (UI_PS2_autosave icon)
+Support/StateMgr/StateMgr.cpp:955      ps2   pad-present queries: the Vita is the PS2 pad (always present)
+Support/StateMgr/StateMgr.cpp:994      ps2   boot controller check
+Support/StateMgr/StateMgr.cpp:866      ps2   PS2 controller prompt text
+Support/StateMgr/StateMgr.cpp:871      ps2   PS2 controller prompt popup
+Support/StateMgr/StateMgr.cpp:1306     none  movie skip uses the PS2 button
+Support/StateMgr/StateMgr.cpp:1311     ps2   movie skip uses the PS2 button
+Support/StateMgr/StateMgr.cpp:2649     none  Xbox demo-kiosk quit
+Support/StateMgr/StateMgr.cpp:93       none  Xbox Live dialogs (multiplayer out of scope)
+Support/StateMgr/StateMgr.cpp:300      none  Xbox Live quick match
+Support/StateMgr/StateMgr.cpp:412      none  Xbox Live invites
+Support/StateMgr/StateMgr.cpp:1140     none  Xbox Live duplicate login
+Support/StateMgr/StateMgr.cpp:2611     none  Xbox Live silent sign-in
+Support/StateMgr/StateMgr.cpp:5363     none  Xbox Live authentication
+Support/StateMgr/StateMgr.cpp:5587     none  Xbox Live invites
+Support/StateMgr/StateMgr.cpp:5621     none  Xbox Live quick match
+Support/StateMgr/StateMgr.cpp:668      none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:684      none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:1440     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:1454     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:1688     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:1702     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:7055     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:7329     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:7517     none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:7664     none  Xbox Live friends
+Support/StateMgr/StateMgr.hpp:182      none  Xbox Live friends
+Support/StateMgr/StateMgr.hpp:197      none  Xbox Live friends
+Support/StateMgr/StateMgr.hpp:910      none  Xbox Live friends
+Support/StateMgr/StateMgr.hpp:943      none  Xbox Live friends
+Support/StateMgr/StateMgr.cpp:10096    none  Xbox tiled-memory texture redirect
+Support/StateMgr/StateMgr.cpp:10189    none  Xbox tiled-memory texture redirect
+Support/StateMgr/StateMgr.cpp:11032 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/StateMgr/StateMgr.cpp:11729    none  rumble: the Vita has no vibration motor
+Support/StateMgr/StateMgr.cpp:11780    none  rumble: the Vita has no vibration motor
+Support/StateMgr/StateMgr.cpp:11789    none  rumble: the Vita has no vibration motor
+Support/StateMgr/StateMgr.cpp:11861    none  rumble: the Vita has no vibration motor
+
+# ---- Game code: rules applied per file, exceptions per chain (2026-12-20) ----------------------
+# xbox_* helper functions the Xbox branch calls (xbox_PreRegister, xbox_SetPipTarget, xbox_GetRes,
+# xbox_FrameCopy, xbox_SetBrightness ...) are kept: the Vita platform layer implements them, like
+# the platform_* functions. Direct D3D / Bink / DirectSound / Xbox Live code is not: 'none', and a
+# Vita path comes with the renderer stage named in the reason.
+Apps/GameApp/main.cpp                           xbox  Xbox game flow (480p widescreen flag, aspect)
+Apps/GameApp/main.cpp:85                        none  Xbox D3D perf header
+Apps/GameApp/main.cpp:211                       none  Xbox platform main; the Vita has vita/src/main.cpp
+Apps/GameApp/main.cpp:284                       ps2   debug menu combo on the PS2 pad
+Apps/GameApp/main.cpp:1687                      none  dev-kit network file system
+Apps/GameApp/main.cpp:1708                      none  TODO(vita): legal screen (Xbox draws it with D3D)
+Apps/GameApp/main.cpp:1712                      none  TODO(vita): legal screen (Xbox draws it with D3D)
+Apps/GameApp/main.cpp:1759                      none  Xbox dashboard parental control
+Apps/GameApp/main.cpp:1872                      none  Xbox dashboard parental control
+Apps/GameApp/main.cpp:1916                      none  TODO(vita): speaker setup from the system (Xbox dashboard flags)
+Apps/GameApp/main.cpp:1816                      none  Xbox voice headset
+Apps/GameApp/main.cpp:1951                      none  Xbox voice headset
+Apps/GameApp/main.cpp:2024                      none  Xbox voice chat
+Apps/GameApp/main.cpp:2045                      none  Xbox voice chat
+Apps/GameApp/main.cpp:2069                      none  Xbox voice chat
+Apps/GameApp/main.cpp:2229                      none  Xbox voice chat
+Apps/GameApp/main.cpp:2327                      none  Xbox Live test
+Apps/GameApp/rtf_handler.cpp                    ps2   assert screen buttons on the PS2 pad
+Apps/GameApp/rtf_handler.cpp:370                none  TODO(vita): assert screen draws with D3D on Xbox
+Support/Characters/Character.hpp                keep  MSVC warning pragma
+Support/Characters/GenericNPC/GenericNPC.cpp    keep  MSVC warning pragma
+Support/Characters/GenericNPC/GenericNPCLoco.cpp keep MSVC warning pragma
+Support/Characters/Gray/Gray.cpp                keep  MSVC warning pragma
+Support/Characters/Gray/GrayLoco.cpp            keep  MSVC warning pragma
+Support/Characters/Grunt/Grunt.cpp              keep  MSVC warning pragma
+Support/Characters/Grunt/GruntLoco.cpp          keep  MSVC warning pragma
+Support/Characters/MutantTank/Mutant_Tank.cpp   keep  MSVC warning pragma
+Support/Characters/MutantTank/Mutant_Tank_Loco.cpp keep MSVC warning pragma
+Support/Characters/Scientist/FriendlyScientist.cpp keep MSVC warning pragma
+Support/Characters/Scientist/FriendlyScientistLoco.cpp keep MSVC warning pragma
+Support/Characters/Soldiers/Soldier.cpp         keep  MSVC warning pragma
+Support/Characters/Soldiers/SoldierLoco.cpp     keep  MSVC warning pragma
+Support/Characters/CharacterState.hpp           xbox  MSVC 7 union layout, same as GCC
+Support/Objects/PlayerLoco.cpp                  keep  MSVC warning pragma
+Support/Cloth/Cloth.cpp                         xbox  Xbox cloth: Xbox display lists, damage bitmap
+Support/Cloth/Cloth.cpp:2167                    none  TODO(vita R4): cloth immediate-mode draw (D3D on Xbox)
+Support/Cloth/Cloth.cpp:2181                    none  TODO(vita R4): cloth immediate-mode draw (D3D on Xbox)
+Support/Cloth/Cloth.cpp:2196                    none  TODO(vita R4): cloth immediate-mode draw (D3D on Xbox)
+Support/Cloth/Cloth.hpp                         xbox  Xbox cloth passes
+Support/Debris/debris_cannon.cpp                xbox  Xbox effect counts
+Support/Debris/debris_frag_explosion.cpp        xbox  Xbox effect memory
+Support/Decals/DecalMgr.cpp                     xbox  Xbox 32-bit colours and float strips
+Support/Dialogs/dlg_Autosave.cpp xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/Dialogs/dlg_Autosave.hpp                xbox  HDD block count
+Support/Dialogs/dlg_AVSettings.cpp              xbox  brightness slider (Vita layer implements xbox_*Brightness)
+Support/Dialogs/dlg_ProfileAV.cpp               xbox  brightness slider
+Support/Dialogs/dlg_EndPause.cpp                xbox  Xbox flow
+Support/Dialogs/dlg_ESRB.cpp                    xbox  Xbox timing
+Support/Dialogs/dlg_Extras.cpp                  xbox  Xbox extras strings
+Support/Dialogs/dlg_Feedback.cpp                xbox  Xbox layout
+Support/Dialogs/dlg_Friends.cpp                 none  Xbox Live friends
+Support/Dialogs/dlg_Friends.hpp                 none  Xbox Live friends
+Support/Dialogs/dlg_Players.cpp                 none  Xbox Live friends and voice
+Support/Dialogs/dlg_Players.hpp                 none  Xbox Live friends
+Support/Dialogs/dlg_Headset.cpp                 none  Xbox voice headset
+Support/Dialogs/dlg_ProfileHeadset.cpp          none  Xbox voice headset
+Support/Dialogs/dlg_Leaderboard.cpp             xbox  Xbox layout
+Support/Dialogs/dlg_Leaderboard.hpp             xbox  Xbox layout
+Support/Dialogs/dlg_LevelDesc.cpp               xbox  Xbox layout and load screens
+Support/Dialogs/dlg_LoadGame.cpp                xbox  Xbox load screen slideshow
+Support/Dialogs/dlg_LoadGame.cpp:21             none  Xbox render header
+Support/Dialogs/dlg_LoadGame.cpp:1105           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1448           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1507           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1580           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1610           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1667           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.cpp:1822           none  TODO(vita R7): load screen buffer effects (D3D on Xbox)
+Support/Dialogs/dlg_LoadGame.hpp                xbox  Xbox load screen slideshow
+Support/Dialogs/dlg_LoreMenu.cpp                xbox  Xbox lore stills and layout
+Support/Dialogs/dlg_SecretsMenu.cpp             xbox  Xbox stills and layout
+Support/Dialogs/dlg_MainMenu.cpp                none  no Xbox Live sign-in or invites
+Support/Dialogs/dlg_MainMenu.cpp:502            ps2   debug auto-server keys on the PS2 pad
+Support/Dialogs/dlg_MainMenu.cpp:518            ps2   debug auto-server keys on the PS2 pad
+Support/Dialogs/dlg_MainMenu.cpp:528            ps2   debug auto-server keys on the PS2 pad
+Support/Dialogs/dlg_MCMessage.cpp               xbox  HDD message flow
+Support/Dialogs/dlg_MultiOptions.cpp            xbox  multiplayer (out of scope)
+Support/Dialogs/dlg_PauseMain.cpp               none  no Xbox Live friends
+Support/Dialogs/dlg_PauseMain.hpp               none  no Xbox Live friends
+Support/Dialogs/dlg_PauseMP.cpp                 none  no Xbox Live friends
+Support/Dialogs/dlg_PauseMP.hpp                 none  no Xbox Live friends
+Support/Dialogs/dlg_PauseOnline.cpp             none  no Xbox Live friends
+Support/Dialogs/dlg_PauseOnline.hpp             none  no Xbox Live friends
+Support/Dialogs/dlg_PopUp.cpp                   none  no Xbox voice mail or Live passcodes
+Support/Dialogs/dlg_PressStart.cpp              xbox  HDD settings checks
+Support/Dialogs/dlg_PressStart.cpp:430 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/Dialogs/dlg_PressStart.hpp              xbox  HDD settings checks
+Support/Dialogs/dlg_ProfileOptions.cpp          xbox  HDD profile save
+Support/Dialogs/dlg_ProfileOptions.cpp:1054 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/Dialogs/dlg_ProfileOptions.cpp:1096 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/Dialogs/dlg_ProfileOptions.hpp          xbox  HDD profile save
+Support/Dialogs/dlg_ProfileSelect.cpp           xbox  HDD profiles
+Support/Dialogs/dlg_ProfileSelect.cpp:853 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/Dialogs/dlg_ReportError.cpp             xbox  Xbox error flow
+Support/Dialogs/dlg_Stats.cpp                   xbox  Xbox stats layout
+Support/Dialogs/dlg_Stats.hpp                   xbox  Xbox stats layout
+Support/Dialogs/dlg_TeamLeaderboard.cpp         xbox  Xbox layout
+Support/GameLib/LevelLoader.cpp                 xbox  Xbox level loading
+Support/GameLib/LevelLoader.cpp:192             none  Xbox texture memory ghosting
+Support/GameLib/LevelLoader.cpp:203             none  Xbox texture memory ghosting
+Support/GameLib/LevelLoader.cpp:685             none  Xbox cache flush and D3D clear
+Support/GameLib/LevelLoader.cpp:697             none  TODO(vita R1): clear the screen between levels (D3D on Xbox)
+Support/GameLib/LevelLoader.cpp:831             none  Xbox Live stats
+Support/GameLib/LevelLoader.cpp:847             none  Xbox Live stats
+Support/GameLib/RigidGeomCollision.cpp          xbox  collision reads the Xbox display lists (Xbox data)
+Support/GameLib/StatsMgr.cpp                    xbox  Xbox stats
+Support/MemCardMgr/Action_BootCheck.cpp         xbox  HDD storage flow
+Support/MemCardMgr/Action_CreateProfile.cpp     xbox  HDD storage flow
+Support/MemCardMgr/Action_CreateProfile.cpp:275 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/MemCardMgr/Action_LoadSettings.cpp      xbox  HDD storage flow
+Support/MemCardMgr/Action_PollCards.cpp         xbox  HDD storage flow
+Support/MemCardMgr/Action_SaveSettings.cpp      xbox  HDD storage flow
+Support/MemCardMgr/Action_SaveSettings.cpp:393 xbox  (corrected) HDD storage flow; dashboard launch is a logging stand-in
+Support/MemCardMgr/MemCardMgr.hpp               xbox  HDD storage: one slot
+Support/MemCardMgr/MemCardMgr.hpp:1028          keep  MSVC warning pragma
+Support/MemCardMgr/MemCardMgrDialog.cpp         xbox  HDD storage flow
+Support/Menu/DebugMenu2.cpp                     ps2   debug menu on the PS2 pad
+Support/Menu/DebugMenuPageGeneral.cpp           xbox  Xbox debug pages
+Support/Menu/DebugMenuPageRender.cpp            xbox  Xbox debug pages
+Support/MoviePlayer/MoviePlayer.cpp             xbox  Xbox movie flow
+Support/MoviePlayer/MoviePlayer.cpp:278         ps2   movie skip on the PS2 pad
+Support/MoviePlayer/MoviePlayer_Bink.cpp        none  TODO(vita): H.264 player replaces Bink
+Support/MoviePlayer/movieplayer_bink.hpp        none  TODO(vita): H.264 player replaces Bink
+Support/NetworkMgr/ConnMgr.cpp                  none  no Xbox voice
+Support/NetworkMgr/ConnMgr.hpp                  none  no Xbox voice
+Support/NetworkMgr/GameClient.cpp               none  no Xbox Live accounts
+Support/NetworkMgr/GameClientStates.cpp         none  no Xbox Live
+Support/NetworkMgr/GameServer.cpp               none  no Xbox voice
+Support/NetworkMgr/GameServerStates.cpp         none  no Xbox Live
+Support/NetworkMgr/MatchMgr.hpp                 ps2   PS2 declarations (compile without Xbox Live types); the Vita links an offline match_mgr
+Support/NetworkMgr/NetworkMgr.cpp               none  no Xbox Live
+Support/NetworkMgr/NetLimits.hpp                ps2   2 players per console, as on PS2
+Support/NetworkMgr/downloader/zlib/zconf.h      none  generic zlib
+Support/NetworkMgr/downloader/zlib/zutil.c      none  generic zlib
+Support/NetworkMgr/downloader/zlib/zutil.h      none  generic zlib
+Support/NetworkMgr/GameSpy/nonport.h            none  not Windows
+Support/NetworkMgr/GameSpy/gstats/gstats.h      keep  MSVC warning pragma
+Support/NetworkMgr/Voice/Headset.hpp            none  no Xbox voice
+Support/NetworkMgr/Voice/VoiceMgr.cpp           none  no Xbox voice
+Support/NetworkMgr/Voice/VoiceProxy.cpp         none  no Xbox voice
+xCore/Entropy/Network/fifo.cpp                  none  no Xbox voice transport
+Support/Objects/ClothObject.cpp                 xbox  Xbox cloth pass
+Support/Objects/ClothObject.hpp                 xbox  Xbox cloth pass
+Support/Objects/Flag.cpp                        xbox  Xbox cloth pass
+Support/Objects/Flag.hpp                        xbox  Xbox cloth pass
+Support/Objects/object.hpp                      xbox  Xbox cloth pass
+Support/Objects/FocusObject.cpp                 xbox  Xbox screen scaling (Vita layer implements xbox_GetRes)
+Support/Objects/LoreObject.cpp                  xbox  Xbox screen scaling
+Support/Objects/HudObject.cpp                   xbox  Xbox screen edges (Vita layer defines g_Phys*/g_*Edge)
+Support/Objects/hud_Health.cpp                  xbox  Xbox HUD layout
+Support/Objects/hud_MutantVision.cpp            xbox  Xbox saturation compensation
+Support/Objects/hud_Player.cpp                  xbox  Xbox HUD layout
+Support/Objects/hud_Player.cpp:64               none  Xbox Live invite icons
+Support/Objects/hud_Sniper.cpp                  none  TODO(vita R7): scope blur (D3D viewports on Xbox)
+Support/Objects/hud_Text.cpp                    none  TODO(vita R7): goal text clear (D3D on Xbox)
+Support/Objects/hud_Vote.cpp                    xbox  Xbox HUD layout
+Support/Objects/InputSetting.cpp                ps2   2 local pads (g_IngamePad[2..3] do not exist on Vita)
+Support/Objects/NewWeapon.cpp                   xbox  scope texture copy (Vita layer implements xbox_FrameCopy)
+Support/Objects/ParticleEmiter.cpp              xbox  Xbox resource handling
+Support/Objects/Pip.cpp                         xbox  Xbox PIP render target (Vita layer implements xbox_GetPipTexture)
+Support/Objects/PlayerInput.cpp                 ps2   mutation on the PS2 pad
+Support/Objects/PlayerInput.cpp:72              none  Xbox voice chat
+Support/Objects/Render/RigidInst.cpp            xbox  Xbox geometry registration and 32-bit colours
+Support/Objects/Render/SkinInst.cpp             xbox  Xbox geometry registration
+Support/Obj_mgr/Obj_Mgr.cpp                     xbox  Xbox render order, PIP and cloth passes
+Support/Obj_mgr/obj_mgr.hpp                     xbox  Xbox render order, PIP and cloth passes
+Support/PlaySurfaceMgr/PlaySurfaceMgr.cpp       xbox  Xbox 32-bit colours
+Support/PlaySurfaceMgr/PlaySurfaceMgr.cpp:8     none  Xbox private header
+Support/Render/Render.cpp                       xbox  Xbox render path on Xbox data (display lists, 32-bit colour)
+Support/Render/Render.cpp:313                   none  TODO(vita R1): Vita render platform headers
+Support/Render/Render.hpp                       xbox  Xbox render path
+Support/Render/RigidGeom.cpp                     xbox  Xbox geometry registration (Vita layer implements xbox_PreRegister)
+Support/Render/SkinGeom.cpp                     xbox  Xbox geometry registration
+Support/Render/Material.cpp                     none  TODO(vita R3): GXM vertex formats and shaders
+Support/Render/Material.hpp                     none  TODO(vita R3): GXM shader handle
+Support/Render/Texture.cpp                      none  TODO(vita R2): GXM texture formats
+Support/Render/Texture.cpp:34                   xbox  (corrected on device: every texture failed "Invalid texture format") Xbox data formats
+Support/Render/Texture.hpp                      none  TODO(vita R2): Vita texture handles
+Support/ResourceMgr/ResourceMgr.cpp             none  Xbox allocation tracking
+Support/ResourceMgr/ResourceMgr.hpp             xbox  resource file names kept
+Support/UI/ui_dialog.hpp                        xbox  Xbox safe zone
+Support/UI/ui_dlg_vkeyboard.hpp                 xbox  profile name keyboard
+Support/UI/ui_dlg_vkeyboard.hpp:72              none  Xbox Live name check
+Support/UI/ui_font.hpp                          xbox  pack(2) font records: GCC honours it, file layout must match
+Support/ZoneMgr/ZoneMgr.cpp                     none  TODO(vita R6): portal stencil (D3D on Xbox)
+xCore/Entropy/Entropy.hpp                       xbox  safe-area API
+xCore/Entropy/Entropy.hpp:29                    none  TODO(vita R1): Vita engine private header
+xCore/Entropy/e_Draw.hpp                        xbox  saturation compensation API
+xCore/Entropy/e_VRAM.hpp                        none  TODO(vita R2): Vita VRAM surfaces
+xCore/Entropy/e_Memcard.hpp                     xbox  HDD file names
+xCore/Entropy/Common/e_View.cpp                 xbox  D3D-style projection (depth 0..1, same as GXM)
+xCore/Entropy/Audio/audio_private.hpp           xbox  Xbox audio packages (Xbox data)
+xCore/Entropy/Audio/audio_private.hpp:17        none  Xbox private header
+xCore/Entropy/Audio/audio_private.hpp:272       none  TODO(vita audio): Vita voice buffers (DirectSound on Xbox)
+xCore/Entropy/Audio/audio_hardware.hpp          none  TODO(vita audio): DirectSound on Xbox
+xCore/Entropy/Audio/audio_package.cpp           xbox  Xbox ADPCM packages (Xbox data)
+xCore/Entropy/Audio/audio_voice_mgr.cpp         xbox  64 voices as on Xbox
+xCore/Entropy/Audio/Codecs/DATATBL.H            keep  MSVC warning pragma
+xCore/Entropy/Audio/Codecs/IMSSAPI.H            keep  Miles header, not used on the Vita
+xCore/Auxiliary/PCRE/pcre-4.4-src/src/pcre-4.4/pcre.h keep static PCRE, no DLL export
+# Support/StringMgr/StringMgr.cpp:413 -- own Vita branch (vita_StringTag): storage ids (MC_*, *CARD*) use
+#   _XBOX text, pad prompts (IDS_PRESS_*, *_CTR_INFO, IDS_NAV_CONTROLLER) use _PS2 text, the rest plain,
+#   with a last fallback to _XBOX for ids that only exist as Xbox variants. TODO(vita): Xbox -> Vita wording.
+Support/MemCardMgr/MemCardMgr.hpp:115 ps2   callback call in C++ (the shared #else is x86 asm; found by the compile sweep)
+# ---- found by the compile sweep: "PS2, else Xbox" chains (no explicit Xbox test, so the audit sees no difference)
+Support/Ui/ui_font.cpp:325        ps2   PS2 button sprite widths (the Vita draws PS2 button icons)
+Support/Ui/ui_manager.cpp:136     ps2   PS2 button glyph table: glyphs draw as PS2 icons
+Support/NetworkMgr/MatchMgr_Common.cpp:173 ps2 PS2 server identity (no Xbox Live session ids)
+# Support/NetworkMgr/MatchMgr.hpp:19 (set by hand) none: no GameSpy either -- no online provider, local lookups only
+Support/Ui/ui_font.cpp:430        ps2   PS2 button sprite widths (second chain)
+Support/NetworkMgr/MatchMgr_Common.cpp:183 ps2 PS2 server identity (second chain)
+Support/Ui/ui_font.cpp:766        ps2   PS2 button sprite widths (third chain)
+Support/Ui/ui_font.cpp:970        ps2   PS2 button sprite widths (fourth chain)
+Support/Ui/ui_font.cpp:1492       ps2   PS2 button sprite widths (sixth chain)
+Support/Ui/ui_font.cpp:1115       ps2   PS2 button sprite widths (fifth chain)
+
+# ---- UI files hidden from the audit by a path-case bug (Support/Ui vs Support/UI), reviewed at link time
+Support/UI/ui_dialog.cpp:54            xbox  dialog member defaults
+Support/UI/ui_dialog.cpp:259           none  TODO(vita R2): wipe scissor (D3D on Xbox)
+Support/UI/ui_dialog.cpp:278           none  TODO(vita R2): wipe scissor (D3D on Xbox)
+Support/UI/ui_dialog.cpp:359           none  TODO(vita R2): viewport reset (D3D on Xbox)
+Support/UI/ui_dlg_vkeyboard.cpp:525    none  Xbox Live name check
+Support/UI/ui_dlg_vkeyboard.cpp:908    none  Xbox Live name check
+Support/UI/ui_dlg_vkeyboard.cpp:1135   none  Xbox Live name check
+Support/UI/ui_dlg_vkeyboard.cpp:1222   xbox  profile-name keyboard (HDD profiles)
+Support/UI/ui_font.cpp:30              xbox  same either way
+Support/UI/ui_font.cpp:1236            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:1324            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:1554            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:1646            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:1771            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:1931            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_font.cpp:2010            xbox  text draws through draw_ (Xbox/PC path)
+Support/UI/ui_frame.cpp:228            none  TODO(vita R2): additive blend (D3D on Xbox)
+Support/UI/ui_joinlist.cpp:199         none  multiplayer buddy list
+Support/UI/ui_joinlist.cpp:507         none  multiplayer buddy list
+Support/UI/ui_manager.cpp:48           xbox  dialog area from the safe-area edges
+Support/UI/ui_manager.cpp:59           ps2   PS2 button textures
+Support/UI/ui_manager.cpp:267          xbox  progress bar step
+Support/UI/ui_manager.cpp:300          none  Xbox disc-error screen
+Support/UI/ui_manager.cpp:547          xbox  presence icons: the PS2 file names are not in the Xbox data
+Support/UI/ui_manager.cpp:570          ps2   PS2 button textures
+Support/UI/ui_manager.cpp:669          none  Xbox Live notifications
+Support/UI/ui_manager.cpp:850          none  Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:948          none  Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:970          none  Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:1006         none  Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:1038         none  Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:1129         none  Xbox swizzle cache (R2 unswizzles at load)
+Support/UI/ui_manager.cpp:1211         none  TODO(vita R2): additive blend (D3D draw hack on Xbox)
+Support/UI/ui_manager.cpp:1236         none  TODO(vita R2): additive blend (D3D on Xbox)
+Support/UI/ui_manager.cpp:1278         none  Xbox linear-texture UVs; the Vita uses 0-1 UVs
+Support/UI/ui_manager.cpp:1368         none  TODO(vita R2): additive blend (D3D on Xbox)
+Support/UI/ui_manager.cpp:1434         none  TODO(vita R2): additive blend (D3D on Xbox)
+Support/UI/ui_manager.cpp:1754         ps2   PS2 pad repeat timing
+Support/UI/ui_manager.cpp:1883         ps2   PS2 controller count
+Support/UI/ui_manager.cpp:2253         ps2   PS2 pad update
+Support/UI/ui_manager.cpp:2776         none  Xbox Live notifications
+Support/UI/ui_manager.cpp:2788         xbox  full-screen viewport for the UI
+Support/UI/ui_manager.cpp:2838         none  Xbox Live notifications
+Support/UI/ui_manager.cpp:3138         none  TODO(vita R2): UI scissor (D3D on Xbox)
+Support/UI/ui_manager.cpp:3165         none  TODO(vita R2): UI scissor (D3D on Xbox)
+Support/UI/ui_manager.cpp:3325         xbox  Xbox font character spacing
+Support/UI/ui_manager.cpp:3435         xbox  Xbox UI scale (layout in Xbox coordinates; the Vita engine scales)
+Support/UI/ui_manager.cpp:3950         none  Xbox texture pool debug figures
+Support/UI/ui_manager.cpp:4049         xbox  safe-area overlay (debug)
+Support/UI/ui_manager.cpp:4060         xbox  safe-area overlay (debug)
+Support/UI/ui_manager.cpp:4087         none  Xbox Live notifications
+Support/UI/ui_text.cpp:16              xbox  dialog area from the safe-area edges (as ui_manager.cpp)
+Support/UI/ui_text.cpp:98              xbox  dialog area from the safe-area edges (as ui_manager.cpp)
+
+# ---- input chains the Xbox comparison passed as "same" (found 2026-12-20) ----
+# The Xbox and the Vita both skipped these, so the default audit never showed them,
+# but each is a PS2 branch that reads the pad. Now listed by: branch_audit.py --input-gap
+Support/UI/ui_manager.cpp:2362         ps2   PS2 pad update: without it no UI dialog sees a button (the Vita reports itself as the PS2 pad)
+Apps/GameApp/main.cpp:447              none  PS2 dev cheat chords (L2+Up+face button); L2 is a touch corner on the Vita
+Support/StateMgr/StateMgr.cpp:1781     none  PS2 demo-kiosk force quit (CONFIG_IS_DEMO is off)
+Support/StateMgr/StateMgr.cpp:2649     none  PS2 demo-kiosk quit (CONFIG_IS_DEMO is off)
+
+# ---- unbalanced draw batches (found 2026-12-20) ------------------------------
+# platform_BeginFogRender/BeginShaftRender had no Vita branch (R7), but their End
+# partners took the Xbox branch and called draw_End with no draw_Begin (assert at
+# the first level load). Both End chains now skip the Xbox branch too. Hand-edited
+# (the chains already mentioned TARGET_VITA, so branch_apply does not touch them).
+#   Support/Dialogs/dlg_LoadGame.cpp platform_EndFogRender    none  pairs with BeginFogRender until R7
+#   Support/Dialogs/dlg_LoadGame.cpp platform_EndShaftRender  none  pairs with BeginShaftRender until R7

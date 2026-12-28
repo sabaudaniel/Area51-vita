@@ -162,6 +162,11 @@ state_mgr       g_StateMgr;
 
 extern s32      g_Difficulty;
 
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+extern xbool    g_VitaTestLevel;                    // GameConfig.cpp
+void            vita_test_level_Set( xbool bOn );   // main.cpp
+#endif
+
 static s32      s_Delay    = 0;
 static s32      s_VoiceID  = 0;
 static xbool    s_FirstMap = TRUE;
@@ -2794,6 +2799,9 @@ void state_mgr::UpdateMainMenu( void )
             if( DialogState == DIALOG_STATE_SELECT )
             {
                 s32 Control = m_CurrentDialog->GetControl();
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+                vita_test_level_Set( FALSE );
+#endif
 
                 switch( Control )
                 {
@@ -3437,6 +3445,9 @@ void state_mgr::UpdateCampaignMenu( void )
         {
             s32 Control = m_CurrentDialog->GetControl();
 
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+            vita_test_level_Set( FALSE );       // Level Select turns it on
+#endif
             switch( Control )
             {
                 case IDC_CAMPAIGN_MENU_NEW_CAMPAIGN:
@@ -12078,6 +12089,15 @@ void state_mgr::SilentSaveProfileReturn( void )
 // save the player profile.
 void state_mgr::SilentSaveProfile( void )
 {
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+    // The test level has the map ID of The Last Stand: its start checkpoint would replace the player's own there.
+    if( g_VitaTestLevel )
+    {
+        x_DebugMsg( "test level: profile not saved\n" );
+        return;
+    }
+#endif
+
     // if we've detected a pulled controller, defer the save until it's back in.
     // state_mgr::Update() will detect when we exit the controller error, and will
     // call this again, and cause this to reset.

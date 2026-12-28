@@ -30,6 +30,11 @@
 //  Main Menu Dialog
 //=========================================================================
 
+#if defined(TARGET_VITA)
+void  vita_test_level_Set      ( xbool bOn );       // main.cpp
+xbool vita_test_level_IsPresent( void );            // vita_engine.cpp
+#endif
+
 enum controls
 {
 	IDC_LEVEL_SELECT_LISTBOX,
@@ -262,6 +267,9 @@ void dlg_level_select::OnNotify ( ui_win* pWin, ui_win* pSender, s32 Command, vo
             }
             g_StateMgr.SetLevelIndex( Index );
             g_PendingConfig.SetLevelID( pTableEntry->GetMapID() );
+            #if defined(TARGET_VITA)
+            vita_test_level_Set( m_pLevelList->GetItemData( m_pLevelList->GetSelection(), 1 ) != 0 );
+            #endif
             m_State = DIALOG_STATE_SELECT;
         }
     }
@@ -346,6 +354,13 @@ void dlg_level_select::FillLevelList( void )
     
     // Clear listbox
     m_pLevelList->DeleteAllItems();
+
+    #if defined(TARGET_VITA)
+    // The test level, if it is on the card: it runs in the map entry of The Last Stand, the level it is made from
+    const map_entry* pTestEntry = g_MapList.Find( 1050, GAME_CAMPAIGN );
+    if( pTestEntry && vita_test_level_IsPresent() )
+        m_pLevelList->AddItem( xwstring( "TEST LEVEL" ), (s32)pTestEntry, 1 );
+    #endif
 
     for( s32 i=0; i <g_MapList.GetCount(); i++ )
     {

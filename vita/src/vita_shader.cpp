@@ -127,7 +127,7 @@ static int compile_thread( SceSize, void* argp )
     opt.targetProfile     = job->fragment ? SCE_SHACCCG_PROFILE_FP : SCE_SHACCCG_PROFILE_VP;
     opt.entryFunctionName = "main";
     opt.locale            = SCE_SHACCCG_ENGLISH;
-    opt.optimizationLevel = 3;          // full precision, no fast-math: start exact
+    opt.optimizationLevel = 3;          // full precision, no fast-math: start exact (RENDERER_PLAN.md, Precision)
 
     const SceShaccCgCompileOutput* out = sceShaccCgCompileProgram( &opt, &s_callbacks, 0 );
     if( !out )

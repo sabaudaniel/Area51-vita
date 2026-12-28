@@ -2,7 +2,7 @@
 //  vita_config_edit.hpp -- change one "Key = number" line in config.ini's text
 //
 //  Everything else stays as it is: other lines, comments, line ends. Plain C,
-//  no Vita calls, so that it can be tested on a PC.
+//  no Vita calls: vita/tests/test_config_edit.cpp runs it on the PC.
 //==============================================================================
 
 #ifndef VITA_CONFIG_EDIT_HPP

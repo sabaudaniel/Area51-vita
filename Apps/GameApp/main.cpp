@@ -37,6 +37,8 @@
 #include "ZoneMgr/ZoneMgr.hpp"
 #include "PlaySurfaceMgr/PlaySurfaceMgr.hpp"
 #include "GameLib/StatsMgr.hpp" 
+#include "GameLib/DebugCheats.hpp"
+#include "Characters/Character.hpp"
 #include "Objects/ParticleEmiter.hpp"
 #include "Menu/DebugMenu2.hpp"
 #include "Music_mgr/music_mgr.hpp"
@@ -230,6 +232,94 @@ u32  vita_prof_NowUS    ( void );
 #endif
 #ifdef TARGET_VITA
 s32  vita_config_Int( const char* pKey, s32 Default );   // vita_engine.cpp: config.ini dev options
+#endif
+
+#if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+//=============================================================================
+//  TARGET_VITA: test level (made from the user's own game files; the script that makes it is not in this repo).
+//  Started from the campaign menu's Level Select, invulnerable and with unlimited ammo (config.ini TestLevel = 2: without
+//  those two). Nothing is written to the profile while it is chosen (state_mgr::SilentSaveProfile).
+//  Its characters, turrets, alien orb, glob and shield are switched off; D-pad down switches the nearest one on.
+//=============================================================================
+
+extern xbool g_VitaTestLevel;                       // GameConfig.cpp
+
+// The alien objects cannot tell whether they are on, so remember which ones were switched on (the level has one of each).
+static const object::type s_Alien[] = { object::TYPE_ALIEN_ORB, object::TYPE_ALIEN_GLOB, object::TYPE_ALIEN_SHIELD };
+static const s32          s_nAlien  = sizeof(s_Alien) / sizeof(s_Alien[0]);
+static guid               s_AlienOn[ s_nAlien ];
+
+// Called by the menus: TRUE when Level Select starts the test level, FALSE on any other choice.
+void vita_test_level_Set( xbool bOn )
+{
+    static xbool s_OldInvulnerable, s_OldAmmo;
+    if( bOn == g_VitaTestLevel )
+        return;
+    g_VitaTestLevel = bOn;
+    if( bOn )
+    {
+        const xbool bCheats = (vita_config_Int( "TestLevel", 1 ) != 2);
+        s_OldInvulnerable   = DEBUG_INVULNERABLE;
+        s_OldAmmo           = DEBUG_INFINITE_AMMO;
+        DEBUG_INVULNERABLE  = bCheats;
+        DEBUG_INFINITE_AMMO = bCheats;
+        for( s32 i = 0; i < s_nAlien; i++ )
+            s_AlienOn[i] = NULL_GUID;
+    }
+    else
+    {
+        DEBUG_INVULNERABLE  = s_OldInvulnerable;
+        DEBUG_INFINITE_AMMO = s_OldAmmo;
+    }
+    x_DebugMsg( "test level: %s\n", bOn ? "chosen" : "left" );
+}
+
+static void vita_test_level_Update( void )
+{
+    if( !g_VitaTestLevel || g_StateMgr.IsPaused() || !input_WasPressed( INPUT_PS2_BTN_L_DOWN, 0 ) )
+        return;
+
+    object* pPlayer = g_ObjMgr.GetObjectBySlot( g_ObjMgr.GetFirst( object::TYPE_PLAYER ) );
+    if( !pPlayer )
+        return;
+
+    object* pBest  = NULL;
+    s32     iBest  = 0;
+    f32     BestSq = F32_MAX;
+    for( s32 Pass = 0; Pass < 2 + s_nAlien; Pass++ )
+    {
+        select_slot_iterator Iter;
+        if( Pass == 0 ) g_ObjMgr.SelectByAttribute( object::ATTR_CHARACTER_OBJECT );
+        else            g_ObjMgr.SelectByAttribute( object::ATTR_ALL, (Pass == 1) ? object::TYPE_TURRET : s_Alien[ Pass - 2 ] );
+        for( Iter.Begin(); !Iter.AtEnd(); Iter.Next() )
+        {
+            object*   pObj = Iter.Get();
+            const xbool bOff = (Pass == 0) ? (((character*)pObj)->GetActiveState() == character_state::STATE_HOLD)
+                         : (Pass == 1) ? !pObj->IsActive() : (s_AlienOn[ Pass - 2 ] != pObj->GetGuid());
+            const f32 DSq  = (pObj->GetPosition() - pPlayer->GetPosition()).LengthSquared();
+            if( bOff && (DSq < BestSq) )
+            {
+                pBest  = pObj;
+                iBest  = Pass;
+                BestSq = DSq;
+            }
+        }
+        Iter.End();
+    }
+    if( pBest )
+    {
+        x_DebugMsg( "test level: %s switched on, %.0f units away\n", pBest->GetTypeDesc().GetTypeName(), x_sqrt( BestSq ) );
+        if( iBest >= 2 )
+            s_AlienOn[ iBest - 2 ] = pBest->GetGuid();
+        pBest->OnActivate( TRUE );
+    }
+    else
+    {
+        x_DebugMsg( "test level: nothing left to switch on\n" );
+        for( s32 i = 0; i < s_nAlien; i++ )           // the level may have been started again
+            s_AlienOn[i] = NULL_GUID;
+    }
+}
 #endif
 
 #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: Xbox platform main; the Vita has vita/src/main.cpp
@@ -606,6 +696,10 @@ void Update( f32 DeltaTime )
     { 
         VITA_PROF( "triggers", g_TriggerExMgr.OnUpdate( DeltaTime ) );
     }
+
+    #if defined(TARGET_VITA) && !defined(CONFIG_RETAIL)
+    vita_test_level_Update();
+    #endif
 
     VITA_PROF( "network", g_NetworkMgr.Update( DeltaTime ) );
     VITA_PROF( "game text", g_GameTextMgr.Update( DeltaTime ) );
