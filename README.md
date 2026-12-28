@@ -215,7 +215,7 @@ Playtesters are very welcome. If something goes wrong, please open an [issue](..
 
 This port was made with the help of Anthropic's Claude. AI-written code was manually directed, configured and tested
 by the developer feature by feature. All features were play-tested on a real Vita, using the engine's full logging and debugging
-tools.
+tools. **No A.I vibe-slop**
 
 ## License and distribution
 
