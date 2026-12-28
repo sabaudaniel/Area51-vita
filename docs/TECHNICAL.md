@@ -14,7 +14,7 @@ Vita's ARM processor. Nothing is emulated.
 | Textures | DXT, linear and 8-bit formats | Read directly by the GPU, without conversion |
 | Sound | DirectSound hardware voices | Software mixer: ADPCM voices, streams, pitch, limiter, stereo output |
 | Movies | Bink | H.264 and AAC through the Vita's hardware decoder |
-| Input | Xbox to Vita | Buttons, sticks and front touch corners |
+| Input | Xbox | Buttons, sticks and front touch corners |
 | Files, saves, threads, memory | Xbox kernel | Vita system calls |
 
 ## Optimisations for the Vita
