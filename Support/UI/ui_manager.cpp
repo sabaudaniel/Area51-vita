@@ -1034,8 +1034,12 @@ s32 ui_manager::FindBitmap( const char* pName )
 
 //=========================================================================
 
-#if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+#if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: textures that are not a power of two take texel UVs, as on the Xbox (vita_draw.cpp, UpdateUVScale)
+#ifdef TARGET_VITA
+static bool PowerOfTwo( s32 W ) { return (W & (W - 1)) == 0; }   // the Xbox's is in its engine code
+#else
 extern bool PowerOfTwo( s32 W );
+#endif
 #endif
 
 void ui_manager::RenderBitmap( s32 iBitmap, const irect& Position, xcolor Color ) const
@@ -1056,7 +1060,7 @@ void ui_manager::RenderBitmap( s32 iBitmap, const irect& Position, xcolor Color 
         draw_Begin( DRAW_SPRITES, DRAW_2D|DRAW_TEXTURED|DRAW_USE_ALPHA|DRAW_NO_ZBUFFER|DRAW_UV_CLAMP );
         draw_SetTexture( *pXBitmap );   
         draw_DisableBilinear(); 
-    #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+    #if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: textures that are not a power of two take texel UVs, as on the Xbox (vita_draw.cpp, UpdateUVScale)
         if( !PowerOfTwo( pXBitmap->GetWidth() ))
         {
             f32 W = (f32)pXBitmap->GetWidth ();
@@ -1092,8 +1096,10 @@ void ui_manager::RenderBitmap( s32 iBitmap, const irect& Position, xcolor Color 
 
 //=========================================================================
 
-#if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+#if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: textures that are not a power of two take texel UVs, as on the Xbox (vita_draw.cpp, UpdateUVScale)
+#ifndef TARGET_VITA
 extern bool PowerOfTwo( s32 W );
+#endif
 static void PatchXboxUVs( xbitmap* pBitmap, vector2& UV0, vector2& UV1 )
 {
     if( !PowerOfTwo( pBitmap->GetWidth() ))
@@ -1124,7 +1130,7 @@ void ui_manager::RenderBitmapUV( s32 iBitmap, const irect& Position, const vecto
 
     vector2 wh( (f32)(Position.r - Position.l), (f32)(Position.b - Position.t));
 
-    #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: Xbox linear-texture UVs; the Vita uses 0-1 UVs (R2 unswizzles at load)
+    #if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: textures that are not a power of two take texel UVs, as on the Xbox (vita_draw.cpp, UpdateUVScale)
     PatchXboxUVs( pXBitmap, UV0, UV1 );
     #endif
 
