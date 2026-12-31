@@ -225,7 +225,7 @@ Want to contribute? Please work from the [`dev`](https://github.com/sabaudaniel/
   [Rodrigo Copetti](https://www.copetti.org/writings/consoles/playstation-vita/) and
   [Redump](http://redump.org), for documentation and disc checksums.
 - **[HopefulRaspberry5596](https://www.reddit.com/user/HopefulRaspberry5596)** on Reddit, for sharing the
-  network code from their own Area 51 Vita port, which the multiplayer is based on, and the debris fix.
+  network code from their own Area 51 Vita port, which the multiplayer is based on.
 - **Ariel** from the **Vita Nuova** Discord, for the LiveArea artwork.
 
 ### AI assistance
