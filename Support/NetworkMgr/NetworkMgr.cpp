@@ -218,6 +218,15 @@ void network_mgr::SetOnline( xbool IsOnline )
     }
 #endif
 
+#if defined(TARGET_VITA)   // TARGET_VITA: the Xbox starts the network at boot (Init); here only for Multiplayer, to spare its memory
+    if( IsOnline && !net_IsInited() )
+    {
+        net_Init();
+        if( !net_IsInited() )
+            net_Kill();     // so that the next attempt tries again
+    }
+#endif
+
     net_SetVersionKey( g_ServerVersion );
     m_IsOnline = IsOnline;
 }
@@ -258,7 +267,7 @@ void network_mgr::Update( f32 DeltaTime )
     g_VoiceMgr.Update( DeltaTime );
 //  SmokeMgr.Update( DeltaTime );
 
-#if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: no Xbox Live
+#if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: MatchMgr_Vita.cpp has no thread either
     // PS2 has it's matchmgr in a seperate thread. There is no good reason for
     // doing this on xbox and it may actually add some additional complexity
     // that we just simply don't need.

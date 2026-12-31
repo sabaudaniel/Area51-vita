@@ -13,6 +13,10 @@ original game, its engine, its artwork or any third-party component. Each keeps 
 Parts of these files re-implement or adapt interfaces and code of the original engine. The MIT license
 applies to the new contributions in them, not to anything that originates from the original source.
 
+`xCore/Entropy/Network/netlib_vita.cpp` is based on code by
+[HopefulRaspberry5596](https://www.reddit.com/user/HopefulRaspberry5596), who also wrote the `TARGET_VITA` change in
+`Support/Debris/debris.cpp`. Both were contributed under the MIT license.
+
 ## 2. The original game source
 
 Everything else below `Apps/`, `Support/`, `xCore/` and `MiscUtils/`.

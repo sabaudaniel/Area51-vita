@@ -209,6 +209,11 @@ xbool dlg_pause_online::Create( s32                        UserID,
         m_pButtonConfig->SetFlag(ui_win::WF_DISABLED, TRUE);
     }
 
+#if defined(TARGET_VITA)   // TARGET_VITA: friends, muting and feedback need Xbox Live
+    m_pButtonFriends    ->SetFlag(ui_win::WF_DISABLED, TRUE);
+    m_pButtonPlayers    ->SetFlag(ui_win::WF_DISABLED, TRUE);
+#endif
+
 #ifdef LAN_PARTY_BUILD
     m_pButtonVoteMap    ->SetFlag(ui_win::WF_DISABLED, TRUE);
     m_pButtonVoteKick   ->SetFlag(ui_win::WF_DISABLED, TRUE);

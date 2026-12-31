@@ -17,6 +17,9 @@
 #include "MsgMgr.hpp"
 #include "NetworkMgr.hpp"
 #include "Configuration/GameConfig.hpp"
+#if defined(TARGET_VITA)
+#include "vita_log.hpp"
+#endif
 
 //==============================================================================
 //------------------------------------------------------------------------------
@@ -134,6 +137,9 @@ void client_proxy::SetState(client_state NewState)
     LOG_FLUSH();
     if( m_State != NewState )
     {
+        #if defined(TARGET_VITA)
+        vita_log( VB_INFO, "match: player %d: %s -> %s, exit reason %d", (int)m_ClientIndex, GetStateName(m_State), GetStateName(NewState), (int)GetExitReason() );
+        #endif
         ExitState(m_State);
         EnterState(NewState);
     }

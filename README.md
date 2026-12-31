@@ -27,6 +27,8 @@ hardware. It is not an emulator. **No game data is included:** you need your own
   shimmer, glow, cloth and the mutant vision modes.
 - **Full stereo sound**, with music, speech and all cutscenes.
 - **Remastered controls** for the Vita and for controllers, with a toggle for the original button layout.
+- **Multiplayer over local Wi-Fi:** up to 16 players, 18 maps and five modes: Deathmatch, Team Deathmatch,
+  Capture the Flag, Infection and Capture and Hold.
 - **Built for the Vita's four cores:** separate render, effects and sound threads, enemy animation in NEON
   vector maths, and faster AI and collision checks.
 - **Bug fixes** for ragdolls, disappearing bodies, jumping on ramps, the scanner and more.
@@ -70,9 +72,24 @@ two seconds.
 **Controllers** work on a PS TV, and on a Vita with a plugin such as ds4vita or ds3vita. The layout and the
 on-screen hints follow the input method you used last.
 
-**Port Settings**, in the main menu's settings and in the pause menu, has the frame rate cap, toggle or hold
+**Port Settings**, in the main menu and in the pause menu, has the frame rate cap, toggle or hold
 to aim, Remastered Controls, and a dead zone for each controller stick. Turn Remastered Controls off for the
 original layout.
+
+## Multiplayer
+
+Multiplayer works between PS Vitas on the **same Wi-Fi network**. The original online services no
+longer exist. Online play across different networks is ready, but it is not part of this version: it needs a
+server that has to be paid for, and the demand is unclear.
+
+1. Connect every Vita to the same Wi-Fi network. Each one needs the same version of the port.
+2. Choose **Multiplayer** in the main menu.
+3. One player chooses **Host Game** and picks the mode and map. The others choose **Join Game**.
+
+After dying, you respawn by yourself after 3 seconds. In Capture the Flag, press **fire** after those 3 seconds to
+respawn.
+
+If no match shows up, check that your router allows devices to see each other. Guest networks often block this.
 
 ## Requirements
 
@@ -181,7 +198,6 @@ Saves are in `ux0:data/area51/save/`.
 ## Known issues
 
 - Heavy fights can drop below 60 FPS.
-- Split Screen and Online are not available yet, but are planned for the future.
 - While a controller is connected through ds4vita, the Vita's own sticks may not respond. Turn the controller
   off to use them again.
 - There are no subtitles. The original game has no text for its speech.
@@ -196,7 +212,7 @@ Playtesters are very welcome. If something goes wrong, please open an [issue](..
 - `ux0:data/area51/log.txt`, copied **before** you start the game again
 - after a crash, the newest `psp2core` file from `ux0:data/`
 
-Want to contribute? Please work from the [`dev` branch](https://github.com/sabaudaniel/Area51-vita/tree/dev) and open your pull request against it.
+Want to contribute? Please work from the [`dev`](https://github.com/sabaudaniel/Area51-vita/tree/dev) branch and open your pull request against it.
 
 ## Credits
 
@@ -211,6 +227,8 @@ Want to contribute? Please work from the [`dev` branch](https://github.com/sabau
 - [Vita Development Wiki](https://wiki.henkaku.xyz),
   [Rodrigo Copetti](https://www.copetti.org/writings/consoles/playstation-vita/) and
   [Redump](http://redump.org), for documentation and disc checksums.
+- **[HopefulRaspberry5596](https://www.reddit.com/user/HopefulRaspberry5596)** on Reddit, for sharing the
+  network code from their own Area 51 Vita port, which the multiplayer is based on.
 - **Ariel** from the **Vita Nuova** Discord, for the LiveArea artwork.
 
 ### AI assistance

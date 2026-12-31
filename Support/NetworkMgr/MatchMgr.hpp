@@ -685,6 +685,9 @@ public:
         void                SetFilter               ( game_type GameType, s32 MinPlayers, s32 MaxPlayers, s32 MutationMode,  s32 PasswordEnabled,  s32 VoiceEnabled  );
         void                SendFeedback                ( u64 Identifier, const char* pName, player_feedback Type );   
 
+#if defined(TARGET_VITA)   // TARGET_VITA: network_mgr calls it, as on the Xbox (the PS2 has a thread)
+        void                Update                      ( f32 DeltaTime );
+#endif
 #if defined(TARGET_XBOX) && !defined(TARGET_VITA)   // TARGET_VITA: PS2 declarations (compile without Xbox Live types); the Vita links an offline match_mgr
         void                Update                      ( f32 DeltaTime );
         void                Init                        ( void );
@@ -853,7 +856,7 @@ enum
 #endif // defined(TARGET_PS2)
 
 private:
-#if !defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: PS2 declarations (compile without Xbox Live types); the Vita links an offline match_mgr
+#if !defined(TARGET_XBOX) && !defined(TARGET_VITA)
         void                Update                      ( f32 DeltaTime );
 #endif
         void                UpdateState                 ( f32 DeltaTime );

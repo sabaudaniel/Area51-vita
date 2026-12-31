@@ -36,6 +36,9 @@ ui_manager::control_tem MainMenuControls[] =
     { IDC_MAIN_MENU_ONLINE,               "IDS_MAIN_MENU_ONLINE",     "button",   60, MENU_Y( IDC_MAIN_MENU_ONLINE ), 120, 40, 0, IDC_MAIN_MENU_ONLINE, 1, 1, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
 #endif
     { IDC_MAIN_MENU_SETTINGS,             "IDS_MAIN_MENU_SETTINGS",   "button",   60, MENU_Y( IDC_MAIN_MENU_SETTINGS ), 120, 40, 0, IDC_MAIN_MENU_SETTINGS, 1, 1, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
+#ifdef MAIN_MENU_PORT_SETTINGS
+    { IDC_MAIN_MENU_PORT,                 "IDS_NULL",                 "button",   60, MENU_Y( IDC_MAIN_MENU_PORT ), 120, 40, 0, IDC_MAIN_MENU_PORT, 1, 1, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
+#endif
     { IDC_MAIN_MENU_PROFILES,             "IDS_MAIN_MENU_PROFILES",   "button",   60, MENU_Y( IDC_MAIN_MENU_PROFILES ), 120, 40, 0, IDC_MAIN_MENU_PROFILES, 1, 1, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
     { IDC_MAIN_MENU_CREDITS,              "IDS_EXTRAS_ITEM_CREDITS",  "button",   60, MENU_Y( IDC_MAIN_MENU_CREDITS ), 120, 40, 0, IDC_MAIN_MENU_CREDITS, 1, 1, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
     { IDC_MAIN_MENU_NAV_TEXT,           "IDS_NULL",                 "text",      0,   0,   0,  0, 0, 0, 0, 0, ui_win::WF_VISIBLE | ui_win::WF_SCALE_XPOS | ui_win::WF_SCALE_XSIZE },
@@ -135,10 +138,17 @@ xbool dlg_main_menu::Create( s32                        UserID,
 #endif
 #ifndef HIDE_ONLINE_MENU
     m_pButtonOnline         = (ui_button*)  FindChildByID( IDC_MAIN_MENU_ONLINE             );
+#if defined(TARGET_VITA)   // TARGET_VITA: matches over local Wi-Fi; this name is not in the game's string table
+    m_pButtonOnline         ->SetLabel( xwstring( "Multiplayer" ) );
+#endif
 #else
     m_pButtonOnline         = NULL;
 #endif
     m_pButtonSettings       = (ui_button*)  FindChildByID( IDC_MAIN_MENU_SETTINGS           );
+#ifdef MAIN_MENU_PORT_SETTINGS
+    m_pButtonPort           = (ui_button*)  FindChildByID( IDC_MAIN_MENU_PORT               );
+    m_pButtonPort           ->SetLabel( xwstring( "Port Settings" ) );
+#endif
     m_pButtonProfiles       = (ui_button*)  FindChildByID( IDC_MAIN_MENU_PROFILES           );
     m_pButtonCredits        = (ui_button*)  FindChildByID( IDC_MAIN_MENU_CREDITS            );
     m_pNavText              = (ui_text*)    FindChildByID( IDC_MAIN_MENU_NAV_TEXT           );
@@ -168,6 +178,9 @@ xbool dlg_main_menu::Create( s32                        UserID,
     if( m_pButtonOnline )
         m_pButtonOnline       ->SetFlag(ui_win::WF_VISIBLE, FALSE);    
     m_pButtonSettings     ->SetFlag(ui_win::WF_VISIBLE, FALSE);    
+#ifdef MAIN_MENU_PORT_SETTINGS
+    m_pButtonPort         ->SetFlag(ui_win::WF_VISIBLE, FALSE);
+#endif
     m_pButtonProfiles     ->SetFlag(ui_win::WF_VISIBLE, FALSE);    
     m_pButtonCredits      ->SetFlag(ui_win::WF_VISIBLE, FALSE);    
     m_pNavText            ->SetFlag(ui_win::WF_VISIBLE, FALSE);
@@ -322,6 +335,14 @@ void dlg_main_menu::OnPadSelect( ui_win* pWin )
             m_CurrentControl = IDC_MAIN_MENU_SETTINGS;
             m_State = DIALOG_STATE_SELECT;
         }
+#ifdef MAIN_MENU_PORT_SETTINGS
+        else if( pWin == (ui_win*)m_pButtonPort )
+        {
+            g_AudioMgr.Play("Select_Norm");
+            m_CurrentControl = IDC_MAIN_MENU_PORT;
+            m_State = DIALOG_STATE_SELECT;
+        }
+#endif
         else if( pWin == (ui_win*)m_pButtonProfiles )
         {
             g_AudioMgr.Play("Select_Norm");
@@ -358,6 +379,9 @@ void dlg_main_menu::OnUpdate ( ui_win* pWin, f32 DeltaTime )
             if( m_pButtonOnline )
                 m_pButtonOnline       ->SetFlag(ui_win::WF_VISIBLE, TRUE);    
             m_pButtonSettings     ->SetFlag(ui_win::WF_VISIBLE, TRUE);    
+#ifdef MAIN_MENU_PORT_SETTINGS
+            m_pButtonPort         ->SetFlag(ui_win::WF_VISIBLE, TRUE);
+#endif
             m_pButtonProfiles     ->SetFlag(ui_win::WF_VISIBLE, TRUE);    
             m_pButtonCredits      ->SetFlag(ui_win::WF_VISIBLE, TRUE);    
             m_pNavText            ->SetFlag(ui_win::WF_VISIBLE, TRUE);
@@ -453,6 +477,13 @@ void dlg_main_menu::OnUpdate ( ui_win* pWin, f32 DeltaTime )
         g_UiMgr->SetScreenHighlight( m_pButtonSettings->GetPosition() );
         highLight = 3;
     }
+#ifdef MAIN_MENU_PORT_SETTINGS
+    else if( m_pButtonPort->GetFlags(WF_HIGHLIGHT) )
+    {
+        g_UiMgr->SetScreenHighlight( m_pButtonPort->GetPosition() );
+        highLight = 6;
+    }
+#endif
     else if( m_pButtonProfiles->GetFlags(WF_HIGHLIGHT) )
     {
         g_UiMgr->SetScreenHighlight( m_pButtonProfiles->GetPosition() );

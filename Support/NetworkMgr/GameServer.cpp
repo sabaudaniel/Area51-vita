@@ -1019,6 +1019,10 @@ void game_server::UpdateVoice( f32 DeltaTime )
         return;
     #endif
 
+    #if defined(TARGET_VITA)   // TARGET_VITA: no voice, and nothing sets up the headset's queue read below
+    return;
+    #endif
+
     // If we have any local voice data, we need to pump that off to all who
     // may be interested.
     while( TRUE )

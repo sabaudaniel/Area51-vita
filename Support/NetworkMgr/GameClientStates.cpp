@@ -23,6 +23,9 @@
 #include "ServerVersion.hpp"
 #include "Voice/VoiceMgr.hpp"
 #include "StateMgr/StateMgr.hpp"
+#if defined(TARGET_VITA)
+#include "vita_log.hpp"
+#endif
 
 //==============================================================================
 //------------------------------------------------------------------------------
@@ -34,6 +37,9 @@ void game_client::SetState( client_state NewState )
     {
         LOG_MESSAGE( "game_client::SetState", "Old:%s, New:%s, Server:%s", GetStateName(m_State), GetStateName(NewState), GetStateName(m_ConnMgr.GetServerState()) );
         LOG_FLUSH();
+        #if defined(TARGET_VITA)
+        vita_log( VB_INFO, "match: joining: %s -> %s, exit reason %d", GetStateName(m_State), GetStateName(NewState), (int)GetExitReason() );
+        #endif
 
         ExitState ( m_State  );
         EnterState( NewState );

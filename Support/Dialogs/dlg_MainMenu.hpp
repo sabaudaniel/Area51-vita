@@ -20,11 +20,12 @@
 //  DEFINES
 //==============================================================================
 
-// TARGET_VITA: Split Screen and Online are hidden until they are implemented. To bring one back,
-// remove its define and register its dialogs (stubs in dlg_vita_offline.cpp)
+// TARGET_VITA: Split Screen is hidden until it is implemented. To bring it back, remove its define and
+// register its dialog (stub in dlg_vita_offline.cpp). Online is the "Multiplayer" line: matches over
+// local Wi-Fi. Port Settings has its own line (dlg_PortSettings.cpp)
 #if defined(TARGET_VITA)
 #define HIDE_SPLIT_SCREEN_MENU
-#define HIDE_ONLINE_MENU
+#define MAIN_MENU_PORT_SETTINGS
 #endif
 
 // The IDs must match the order of MainMenuControls[]: GotoControl() uses them as child indices,
@@ -39,6 +40,9 @@ enum menu_menu_controls
     IDC_MAIN_MENU_ONLINE,
 #endif
     IDC_MAIN_MENU_SETTINGS,
+#ifdef MAIN_MENU_PORT_SETTINGS
+    IDC_MAIN_MENU_PORT,
+#endif
     IDC_MAIN_MENU_PROFILES,
     IDC_MAIN_MENU_CREDITS,
     IDC_MAIN_MENU_NAV_TEXT,
@@ -89,6 +93,9 @@ protected:
     ui_button*          m_pButtonMultiPlayer;       
     ui_button*          m_pButtonOnline;    
     ui_button*          m_pButtonSettings;
+#ifdef MAIN_MENU_PORT_SETTINGS
+    ui_button*          m_pButtonPort;
+#endif
     ui_button*          m_pButtonProfiles;
     ui_button*          m_pButtonCredits;
     ui_text*            m_pNavText;

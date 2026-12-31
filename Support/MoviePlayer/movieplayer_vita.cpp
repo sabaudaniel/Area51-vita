@@ -33,6 +33,8 @@ movie_player Movie;                 // the game's one player (Bink build: MovieP
 #define MOVIE_DIR       "ux0:data/area51/movies/"
 #define MAX_SAMPLES     2048        // per block of sound (AAC: 1024)
 #define STUCK_CALLS     600         // Decode calls without a new picture (10 s at 60 FPS) before giving up
+#define STUCK_LOOPED    90          // the same for a looped movie, which starts again: sleep mode stops the player for good
+#define MAX_RESTARTS    3           // in a row without a picture
 
 static SceAvPlayerHandle    s_Player;               // 0: none
 static char                 s_Path[128];
@@ -40,6 +42,7 @@ static xbool                s_bBackground;          // behind the menus: fills t
 static xbool                s_bPicture;             // s_Tex holds one
 static SceGxmTexture        s_Tex;
 static s32                  s_Stuck;
+static s32                  s_Restarts;             // since the last picture
 
 // Sound thread
 static SceUID               s_SoundThread = -1;
@@ -361,6 +364,7 @@ xbool movie_private::Open( const char* pFilename, xbool PlayResident, xbool IsLo
     m_IsPaused    = FALSE;
     m_Width       = 640;
     m_Height      = 480;
+    s_Restarts    = 0;
     if( !Start() )
         return FALSE;
     m_IsFinished  = FALSE;
@@ -459,6 +463,7 @@ xbitmap* movie_private::Decode( void )
         m_Height   = H;
         m_CurrentFrame++;
         s_Stuck    = 0;
+        s_Restarts = 0;
         if( s_SoundTime >= 0 )
         {
             const s32 Lead = (s32)Info.timeStamp - s_SoundTime;
@@ -470,20 +475,21 @@ xbitmap* movie_private::Decode( void )
     }
     else if( !m_IsPaused )
     {
-        const xbool bStuck = ++s_Stuck >= STUCK_CALLS;
-        if( bStuck )
-            vita_log( VB_INFO, "movie: %s: no new picture for %d frames, given up", s_Path, STUCK_CALLS );
+        const xbool bStuck = ++s_Stuck >= (m_IsLooped ? STUCK_LOOPED : STUCK_CALLS);
         if( bStuck || !sceAvPlayerIsActive( s_Player ) )
         {
-            // The end. A looped movie comes here only if the player did not loop by itself.
-            if( bStuck || !m_IsLooped || m_CurrentFrame == 0 )
-                m_IsFinished = TRUE;
-            else
+            // The end, or no more pictures. A looped movie starts again; it comes here at its
+            // end only if the player did not loop by itself.
+            const xbool bAgain = m_IsLooped && (bStuck ? (s_Restarts < MAX_RESTARTS) : (m_CurrentFrame > 0));
+            if( bStuck )
+                vita_log( VB_INFO, "movie: %s: no new picture for %d frames, %s", s_Path, (int)s_Stuck, bAgain ? "starting it again" : "given up" );
+            if( bAgain )
             {
+                s_Restarts++;
                 Stop();
-                if( !Start() )
-                    m_IsFinished = TRUE;
             }
+            if( !bAgain || !Start() )
+                m_IsFinished = TRUE;
         }
     }
 

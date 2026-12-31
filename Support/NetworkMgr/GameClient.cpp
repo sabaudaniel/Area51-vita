@@ -135,6 +135,11 @@ extern s32 g_Changelist;
 
 void game_client::ProcessSecurityRequest( netstream& BitStream )
 {
+#if defined(TARGET_VITA)   // TARGET_VITA: reads PS2 addresses that the sender chooses, a crash here; no host sends it
+    (void)BitStream;
+    return;
+#endif
+
     u32         NumberOfQueries;
     netstream   Response;
 

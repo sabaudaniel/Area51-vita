@@ -535,7 +535,7 @@ set(GAME_SOURCES
   ${ROOT}/xCore/Entropy/MemCard/memcard_vita.cpp
   ${ROOT}/xCore/Entropy/Network/netlib_vita.cpp
   ${ROOT}/Support/NetworkMgr/MatchMgr_Vita.cpp
-  ${ROOT}/Support/Dialogs/dlg_vita_offline.cpp
+  ${ROOT}/Support/Dialogs/dlg_vita_online.cpp
   ${ROOT}/Support/Dialogs/dlg_PortSettings.cpp
   ${ROOT}/xCore/Entropy/Vita/vita_VertexMgr.cpp
   ${ROOT}/xCore/Entropy/Vita/vita_draw.cpp
