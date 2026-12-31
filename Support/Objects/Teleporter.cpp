@@ -13,6 +13,9 @@
 #include "Dictionary/Global_Dictionary.hpp"
 #include "AudioMgr/AudioMgr.hpp"
 #include "../MiscUtils/SimpleUtils.hpp"
+#ifdef TARGET_VITA
+#include "vita_log.hpp"
+#endif
 
 //==============================================================================
 //  OBJECT DESCRIPTION
@@ -307,8 +310,12 @@ void teleporter::OnAdvanceLogic( f32 DeltaTime )
             }
 
             // Pick a teleporter.
+#ifdef TARGET_VITA   // x_irand includes its maximum: the original could read past the list, and always did on a pad without targets
+            pObject = (Count > 0) ? g_ObjMgr.GetObjectByGuid( List[ x_irand( 0, Count-1 ) ] ) : NULL;
+#else
             s32 T = x_irand( 0, Count );
             pObject = g_ObjMgr.GetObjectByGuid( List[T] );
+#endif
             break;
         }
 
@@ -333,6 +340,11 @@ void teleporter::OnAdvanceLogic( f32 DeltaTime )
         // Send the player to the teleporter.
         teleporter& Teleporter = (teleporter&)(*pObject);
         Teleporter.Receive( PlayerIndex, RelPos, RelYaw );
+#ifdef TARGET_VITA
+        vita_log( VB_INFO, "teleporter: player %d from %.0f %.0f %.0f to %.0f %.0f %.0f", (int)PlayerIndex,
+                  GetPosition().GetX(), GetPosition().GetY(), GetPosition().GetZ(),
+                  Teleporter.GetPosition().GetX(), Teleporter.GetPosition().GetY(), Teleporter.GetPosition().GetZ() );
+#endif
     }
 
     // If there are any players in the ignore list, see if they can be taken
