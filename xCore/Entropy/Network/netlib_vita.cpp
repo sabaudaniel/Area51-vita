@@ -5,7 +5,8 @@
 //  for matches on a local network. TCP, dial-up and network configuration
 //  files (PS2) are not implemented: nothing on the Vita asks for them.
 //
-//  Based on a socket layer another Area 51 porter contributed (MIT licence).
+//  Based on a socket layer by HopefulRaspberry5596 (Reddit), from their own Vita
+//  port of Area 51 (MIT licence).
 //
 //  The network starts when the player opens Multiplayer, not at boot: its
 //  memory pool would otherwise be missing in the campaign. It then stays
