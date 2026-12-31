@@ -78,8 +78,9 @@ original layout.
 
 ## Multiplayer
 
-Multiplayer works between PS Vitas on the **same Wi-Fi network**. There is no internet play, as the
-original online services no longer exist.
+Multiplayer works between PS Vitas on the **same Wi-Fi network**. The original online services no
+longer exist. Online play across different networks is ready, but it is not part of this version: it needs a
+server that has to be paid for, and the demand is unclear.
 
 1. Connect every Vita to the same Wi-Fi network. Each one needs the same version of the port.
 2. Choose **Multiplayer** in the main menu.
