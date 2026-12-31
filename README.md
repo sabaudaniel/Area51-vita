@@ -194,8 +194,6 @@ Saves are in `ux0:data/area51/save/`.
 ## Known issues
 
 - Heavy fights can drop below 60 FPS.
-- Multiplayer is new. It was tested on one Vita with simulated players, not yet between two Vitas.
-- Split Screen is not available.
 - While a controller is connected through ds4vita, the Vita's own sticks may not respond. Turn the controller
   off to use them again.
 - There are no subtitles. The original game has no text for its speech.
