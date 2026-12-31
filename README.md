@@ -86,6 +86,9 @@ server that has to be paid for, and the demand is unclear.
 2. Choose **Multiplayer** in the main menu.
 3. One player chooses **Host Game** and picks the mode and map. The others choose **Join Game**.
 
+After dying, you respawn by yourself after 3 seconds. In Capture the Flag, press **fire** after those 3 seconds to
+respawn.
+
 If no match shows up, check that your router allows devices to see each other. Guest networks often block this.
 
 ## Requirements
