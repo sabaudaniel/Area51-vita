@@ -10,6 +10,10 @@
 //  The network starts when the player opens Multiplayer, not at boot: its
 //  memory pool would otherwise be missing in the campaign. It then stays
 //  started, because SetOnline( FALSE ) only closes the socket (NetworkMgr.cpp).
+//
+//  The system connects the Wi-Fi when a program sends, and drops it after about
+//  two minutes without sending. So this file wakes it, keeps it awake while a
+//  host waits for players, and opens the socket again if it broke (sleep mode).
 //==============================================================================
 
 #include "x_files.hpp"
@@ -20,6 +24,7 @@
 #include <psp2/sysmodule.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/rng.h>
+#include <psp2/kernel/threadmgr.h>
 #include "vita_log.hpp"
 
 //=================================== Locals ===================================
@@ -27,12 +32,22 @@
 #define NET_POOL_BYTES      (1024 * 1024)
 #define LOOK_INTERVAL       1.0f        // seconds between two looks at the Wi-Fi state
 #define LOOKS_UNTIL_DOWN    3           // failed looks in a row that count as a lost connection
+#define WAKE_INTERVAL       5.0f        // seconds between two attempts to wake the Wi-Fi
+#define KEEP_AWAKE_SECONDS  25.0f       // silence after which one byte goes out
+#define ERRORS_UNTIL_REOPEN 60          // failed reads in a row (about a second) that count as a broken socket
+#define SMALLEST_PACKET     4           // the game's packets are larger; ours to wake and keep awake are one byte
+#define LOST_SOCKET         (-2)        // broken, to be opened again; the engine asserts on BAD_SOCKET
 
 static xbool            s_Ready = FALSE;
 static interface_info   s_Info;         // the last state seen; Address 0 = not connected
 static s32              s_FailedLooks = 0;
 static xbool            s_HaveLooked = FALSE;
 static xtick            s_LastLook = 0;
+static xbool            s_HaveWoken = FALSE;
+static xtick            s_LastWake = 0;
+static volatile xbool   s_Waking = FALSE;       // the thread below is running
+static xtick            s_LastSend = 0;
+static s32              s_ReadErrors = 0;       // in a row
 
 //==============================================================================
 
@@ -45,6 +60,50 @@ static xbool ReadAddress( int Code, const char* pText, SceNetCtlInfo& Info, u32&
         return FALSE;
     Address = sceNetNtohl( In.s_addr );     // the engine keeps addresses in host order
     return TRUE;
+}
+
+//==============================================================================
+//  Sends one byte to everyone on the network, which makes the system connect.
+//  On a thread of its own: the call can wait until the Wi-Fi is up, and the
+//  menu must not stand still meanwhile. Port 9 is the one for ignored packets.
+
+static int WakeThread( SceSize, void* )
+{
+    const int Socket = sceNetSocket( "a51_wake", SCE_NET_AF_INET, SCE_NET_SOCK_DGRAM, SCE_NET_IPPROTO_UDP );
+    int       Result = Socket;
+    if( Socket >= 0 )
+    {
+        const int        On   = 1;
+        const char       Byte = 0;
+        SceNetSockaddrIn To;
+        x_memset( &To, 0, sizeof(To) );
+        To.sin_len         = sizeof(To);
+        To.sin_family      = SCE_NET_AF_INET;
+        To.sin_port        = sceNetHtons( 9 );
+        To.sin_addr.s_addr = sceNetHtonl( SCE_NET_INADDR_BROADCAST );
+        sceNetSetsockopt( Socket, SCE_NET_SOL_SOCKET, SCE_NET_SO_BROADCAST, &On, sizeof(On) );
+        Result = sceNetSendto( Socket, &Byte, sizeof(Byte), 0, (const SceNetSockaddr*)&To, sizeof(To) );
+        sceNetSocketClose( Socket );
+    }
+    vita_log( VB_INFO, "net: tried to wake the Wi-Fi (0x%08X)", (unsigned)Result );
+    s_Waking = FALSE;
+    return sceKernelExitDeleteThread( 0 );
+}
+
+static void WakeWiFi( void )
+{
+    if( s_Waking || (s_HaveWoken && (x_TicksToSec( x_GetTime() - s_LastWake ) < WAKE_INTERVAL)) )
+        return;
+    s_HaveWoken = TRUE;
+    s_LastWake  = x_GetTime();
+    s_Waking    = TRUE;
+    const SceUID Thread = sceKernelCreateThread( "a51_net_wake", WakeThread, 100, 0x4000, 0, 0, NULL );
+    if( (Thread < 0) || (sceKernelStartThread( Thread, 0, NULL ) < 0) )
+    {
+        if( Thread >= 0 )
+            sceKernelDeleteThread( Thread );
+        s_Waking = FALSE;
+    }
 }
 
 //==============================================================================
@@ -70,6 +129,7 @@ static void LookAtInterface( void )
         }
         if( ++s_FailedLooks >= LOOKS_UNTIL_DOWN )
             x_memset( &s_Info, 0, sizeof(s_Info) );
+        WakeWiFi();
         return;
     }
 
@@ -162,20 +222,13 @@ s32 net_GetSystemId( void )
 
 //=================================== Sockets ==================================
 
-xbool net_socket::Bind( s32 StartPort, s32 Flags )
+static int OpenSocket( s32 Port, s32 Flags )
 {
-    if( !s_Ready || (Flags & (NET_FLAGS_TCP | NET_FLAGS_VDP)) || (StartPort <= 0) || (StartPort > 65535) )
-        return FALSE;
-
-    LookAtInterface();
-    if( s_Info.Address == 0 )
-        return FALSE;
-
     const int Socket = sceNetSocket( "a51_game", SCE_NET_AF_INET, SCE_NET_SOCK_DGRAM, SCE_NET_IPPROTO_UDP );
     if( Socket < 0 )
     {
         vita_log( VB_INFO, "net: no socket (0x%08X)", (unsigned)Socket );
-        return FALSE;
+        return LOST_SOCKET;
     }
 
     // Never wait for a packet: the game reads what is there once a frame
@@ -191,15 +244,35 @@ xbool net_socket::Bind( s32 StartPort, s32 Flags )
     x_memset( &Address, 0, sizeof(Address) );
     Address.sin_len         = sizeof(Address);
     Address.sin_family      = SCE_NET_AF_INET;
-    Address.sin_port        = sceNetHtons( (u16)StartPort );
+    Address.sin_port        = sceNetHtons( (u16)Port );
     Address.sin_addr.s_addr = sceNetHtonl( SCE_NET_INADDR_ANY );
     const int Result = sceNetBind( Socket, (const SceNetSockaddr*)&Address, sizeof(Address) );
     if( Result < 0 )
     {
-        vita_log( VB_INFO, "net: port %d is not available (0x%08X)", (int)StartPort, (unsigned)Result );
+        vita_log( VB_INFO, "net: port %d is not available (0x%08X)", (int)Port, (unsigned)Result );
         sceNetSocketClose( Socket );
-        return FALSE;
+        return LOST_SOCKET;
     }
+
+    s_ReadErrors = 0;
+    s_LastSend   = x_GetTime();
+    return Socket;
+}
+
+//==============================================================================
+
+xbool net_socket::Bind( s32 StartPort, s32 Flags )
+{
+    if( !s_Ready || (Flags & (NET_FLAGS_TCP | NET_FLAGS_VDP)) || (StartPort <= 0) || (StartPort > 65535) )
+        return FALSE;
+
+    LookAtInterface();
+    if( s_Info.Address == 0 )
+        return FALSE;
+
+    const int Socket = OpenSocket( StartPort, Flags );
+    if( Socket < 0 )
+        return FALSE;
 
     Clear();
     m_Socket = Socket;
@@ -213,7 +286,7 @@ xbool net_socket::Bind( s32 StartPort, s32 Flags )
 
 void net_socket::Close( void )
 {
-    if( m_Socket != BAD_SOCKET )
+    if( m_Socket >= 0 )
         sceNetSocketClose( m_Socket );
     Clear();
     m_Address.Clear();      // Clear() leaves it, and IsEmpty() looks at the address
@@ -221,19 +294,69 @@ void net_socket::Close( void )
 
 //==============================================================================
 
+static void KeepAwake( net_socket& Local )
+{
+    if( !(Local.GetFlags() & NET_FLAGS_BROADCAST) || (s_Info.Address == 0) ||
+        (x_TicksToSec( x_GetTime() - s_LastSend ) < KEEP_AWAKE_SECONDS) )
+        return;
+
+    static s32        s_Logged = 0;
+    const char        Byte = 0;
+    const net_address Everyone( s_Info.Broadcast, Local.GetPort() );
+    sys_net_Send( Local, Everyone, &Byte, sizeof(Byte) );
+    if( s_Logged++ < 3 )
+        vita_log( VB_INFO, "net: sent a byte to keep the Wi-Fi awake" );
+}
+
+//  After sleep mode every read can fail for good. An open socket with nothing
+//  to read also returns an error, but always the same one (EAGAIN).
+static void ReadFailed( s32& Socket, s32 Port, s32 Flags, int Error )
+{
+    static s32 s_Logged = 0;
+    if( Error == (int)SCE_NET_ERROR_EAGAIN )
+    {
+        s_ReadErrors = 0;
+        return;
+    }
+    if( (s_ReadErrors == 0) && (s_Logged++ < 10) )
+        vita_log( VB_INFO, "net: reading failed (0x%08X)", (unsigned)Error );
+    if( (++s_ReadErrors < ERRORS_UNTIL_REOPEN) || (s_Info.Address == 0) )
+        return;
+
+    s_ReadErrors = 0;
+    if( Socket >= 0 )
+        sceNetSocketClose( Socket );
+    Socket = OpenSocket( Port, Flags );
+    if( Socket >= 0 )
+        vita_log( VB_INFO, "net: socket opened again" );
+}
+
+//==============================================================================
+
 xbool sys_net_Receive( net_socket& Local, net_address& Remote, void* pBuffer, s32& BufferSize )
 {
+    const s32        Room = BufferSize;
     SceNetSockaddrIn From;
-    unsigned int     FromSize = sizeof(From);
+    int              Size;
 
-    const int Size = (Local.m_Socket == BAD_SOCKET) ? -1 :
-                     sceNetRecvfrom( Local.m_Socket, pBuffer, (unsigned)BufferSize, 0, (SceNetSockaddr*)&From, &FromSize );
-    if( Size <= 0 )         // also "nothing there"; the interface state tells about a lost connection
+    BufferSize = 0;
+    if( Local.m_Socket == BAD_SOCKET )
+        return FALSE;
+
+    KeepAwake( Local );
+    do
     {
-        BufferSize = 0;
+        unsigned int FromSize = sizeof(From);
+        Size = sceNetRecvfrom( Local.m_Socket, pBuffer, (unsigned)Room, 0, (SceNetSockaddr*)&From, &FromSize );
+    }
+    while( (Size >= 0) && (Size < SMALLEST_PACKET) );   // another console keeping awake
+    if( Size < 0 )
+    {
+        ReadFailed( Local.m_Socket, Local.GetPort(), Local.m_Flags, Size );
         return FALSE;
     }
 
+    s_ReadErrors = 0;
     Remote.Setup( (s32)sceNetNtohl( From.sin_addr.s_addr ), (s32)sceNetNtohs( From.sin_port ) );
     BufferSize = Size;
     return TRUE;
@@ -247,8 +370,9 @@ void sys_net_Send( net_socket& Local, const net_address& Remote, const void* pBu
 {
     static s32 s_Failures = 0;
 
-    if( Local.m_Socket == BAD_SOCKET )
+    if( Local.m_Socket < 0 )
         return;
+    s_LastSend = x_GetTime();
 
     SceNetSockaddrIn To;
     x_memset( &To, 0, sizeof(To) );
