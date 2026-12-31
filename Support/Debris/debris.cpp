@@ -230,7 +230,13 @@ vector3 debris::OnProcessCollision( f32 DeltaTime )
 
     //  if the velocity squared is less than slow velocity squared (100*100 = 10,000)
     const f32 minVelocityToWorryAbout = 100.0f;
-    if( m_Velocity.LengthSquared() < (minVelocityToWorryAbout * minVelocityToWorryAbout) )
+    if( m_Velocity.LengthSquared() < (minVelocityToWorryAbout * minVelocityToWorryAbout)
+#if defined(TARGET_VITA)
+        // Only come to rest on a floor-like surface (normal pointing up). Slow pieces that touched a wall or the
+        // underside of something stopped dead and stayed frozen in mid-air after explosions.
+        && ( g_CollisionMgr.m_Collisions[0].Plane.Normal.GetY() >= 0.5f )
+#endif
+      )
     {
         m_Inactive = TRUE;
         m_Velocity.Zero();

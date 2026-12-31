@@ -2734,6 +2734,11 @@ void state_mgr::EnterMainMenu( void )
 
 //=========================================================================
 
+#ifdef SHOW_PORT_SETTINGS
+// The screen that opened Port Settings (the main menu or a Profile Options screen), SM_IDLE when a Settings screen did
+static sm_states s_PortSettingsReturn = SM_IDLE;
+#endif
+
 void state_mgr::UpdateMainMenu( void )
 {
 #if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: Xbox front end: single built-in storage, no memory-card screens
@@ -2845,6 +2850,15 @@ void state_mgr::UpdateMainMenu( void )
                     }
                     break;
 
+#ifdef MAIN_MENU_PORT_SETTINGS
+                    case IDC_MAIN_MENU_PORT:
+                    {
+                        s_PortSettingsReturn = SM_MAIN_MENU;
+                        SetState( SM_SETTINGS_HEADSET );
+                    }
+                    break;
+#endif
+
                     case IDC_MAIN_MENU_PROFILES:
                     {
                         SetState( SM_MANAGE_PROFILES );
@@ -2919,11 +2933,6 @@ void state_mgr::ExitSettingsMenu( void )
 }
 
 //=========================================================================
-
-#ifdef SHOW_PORT_SETTINGS
-// The Profile Options screen that opened Port Settings, SM_IDLE when a Settings screen did
-static sm_states s_PortSettingsReturn = SM_IDLE;
-#endif
 
 void state_mgr::EnterSettingsHeadset( void )
 {

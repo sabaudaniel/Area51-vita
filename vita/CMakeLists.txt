@@ -182,6 +182,8 @@ target_link_libraries(area51_game
   ScePower_stub
   SceAppMgr_stub
   SceSysmodule_stub
+  SceNet_stub                       # netlib_vita.cpp
+  SceNetCtl_stub                    # netlib_vita.cpp
   SceKernelThreadMgr_stub
   SceIofilemgr_stub
   SceRtc_stub                       # eng_GetDate

@@ -236,6 +236,13 @@ xbool dlg_online_host::Create( s32                        UserID,
 //  m_pUserPasswordEdit ->SetLabel( g_PendingConfig.GetPassword() );
     m_pUserServerEdit   ->SetLabelWidth( NET_SERVER_NAME_LENGTH );
     m_pUserPasswordEdit ->SetLabelWidth( NET_PASSWORD_LENGTH );
+#if defined(TARGET_VITA)   // TARGET_VITA: the developers' default name (GlobalSettings.cpp), also in older saves: use the player's
+    if( (Settings.m_ServerName[0] == 0) || (xwstring( Settings.m_ServerName ) == xwstring( "DEV.Undefined" )) )
+    {
+        g_StateMgr.SetupProfileListIndex();     // the server does this only when the match starts
+        x_wstrcpy( Settings.m_ServerName, xwstring( g_StateMgr.GetProfileName( g_StateMgr.GetProfileListIndex( 0 ) ) ) );
+    }
+#endif
     m_pUserServerEdit   ->SetLabel( Settings.m_ServerName );
     m_pUserPasswordEdit ->SetLabel( Settings.m_Password   );
 

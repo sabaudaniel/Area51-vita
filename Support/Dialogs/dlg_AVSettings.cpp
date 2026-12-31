@@ -172,9 +172,6 @@ xbool dlg_av_settings::Create( s32                        UserID,
     m_pToggleSpeakerSetup	    = (ui_combo*)   FindChildByID( IDC_AV_TOGGLE_SPEAKER       );  
 #endif
     m_pHeadsetTest              = (ui_button*)  FindChildByID( IDC_AV_HEADSET_TEST         );
-#if defined(TARGET_VITA)   // TARGET_VITA: opens dlg_PortSettings; no voice headset
-    m_pHeadsetTest              ->SetLabel( xwstring( "Port Settings" ) );
-#endif
     m_pButtonAccept             = (ui_button*)  FindChildByID( IDC_AV_BUTTON_ACCEPT        );
 
     m_pVolumeSFXText	        = (ui_text*)    FindChildByID( IDC_AV_VOLUME_SFX_TEXT      );
@@ -612,20 +609,14 @@ void dlg_av_settings::OnUpdate ( ui_win* pWin, f32 DeltaTime )
 #if defined(TARGET_XBOX) || defined(TARGET_VITA)   // TARGET_VITA: brightness slider (Vita layer implements xbox_*Brightness)
             m_pBrightnessText           ->SetFlag( ui_win::WF_VISIBLE, TRUE );
 
-#if defined(TARGET_VITA)   // TARGET_VITA: Port Settings, needs no login. Main menu only: the pause menu has it under Profile Options
-            if( g_StateMgr.GetState() != SM_SETTINGS_MENU )
-            {
-                m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, TRUE  );    // navigation skips it, and it stays hidden
-            }
-            else
+#if defined(TARGET_VITA)   // TARGET_VITA: no voice headset; navigation skips the button, and it stays hidden
+            m_pHeadsetTest              ->SetFlag( ui_win::WF_DISABLED, TRUE  );
 #else
             if( g_MatchMgr.GetAuthStatus() == AUTH_STAT_CONNECTED )
-#endif
             {
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, FALSE );
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_VISIBLE,  TRUE  );
             }
-#if !defined(TARGET_VITA)
             else
             {
                 m_pHeadsetTest          ->SetFlag( ui_win::WF_DISABLED, TRUE  );
